@@ -41,8 +41,11 @@ public sealed class ManagerContext
 
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
-    /// <summary>Footer text after "v1.0.0 · " (updates come with the installer).</summary>
+    /// <summary>Footer text after "v1.0.0 · " when no <see cref="Updates"/> service is set.</summary>
     public string UpdateStatus { get; set; } = "Updates: not configured";
+
+    /// <summary>Velopack updates; null in tests and developer builds without the service.</summary>
+    public Services.UpdateService? Updates { get; init; }
 
     public DateOnly Today => DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
 

@@ -30,10 +30,10 @@
 
             <Border Style="{StaticResource Card}">
                 <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="14,10,14,6">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource Muted}" />
-                        <TextBlock Text="{Binding ListNoteText}" Style="{StaticResource Hint}" />
-                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="14,10,14,6">
+                        <TextBlock Text="{Binding CountText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ListNoteText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
                     <ListBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Projects">
                         <ListBox.ItemTemplate>

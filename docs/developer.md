@@ -96,6 +96,35 @@ dotnet run --project src/SonarMcp.Server -- instance test TEST
 dotnet run --project src/SonarMcp.Server -- --stdio
 ```
 
+## Release
+
+`release.yml` runs on a tag `v*.*.*` (or by hand with an existing tag) on a Windows runner and calls
+`build/Build-Release.ps1`, the same script you can run locally on Windows:
+
+1. restore, build, unit tests
+2. `dotnet publish` of `sonar-mcp.exe` and `SonarMcp.Manager.exe` self-contained (win-x64) into one folder
+3. the manual as PDF (`build/Build-Manual.ps1`: `build/ManualBuilder` joins `docs/manual/README.md` and the
+   chapters it links into one HTML, headless Edge prints it)
+4. signing with signtool (certificate from the secrets `SIGNING_PFX_BASE64` / `SIGNING_PFX_PASSWORD`, imported
+   for the build only), then `vpk pack` (per-user setup, update files) and the portable zip
+5. `build/Test-ReleaseSignatures.ps1` checks the setup and every EXE in the full package and the zip
+6. `SHA256SUMS.txt`, then the GitHub release with all files
+
+A regular release without certificate fails; a prerelease (`v1.0.0-rc.1`) may be unsigned.
+`signing-test.yml` checks the signing path on every PR that touches it, with a throwaway certificate and
+three tampered copies that must fail. Velopack's packer `vpk` is a local tool (`dotnet-tools.json`).
+
+```powershell
+./build/Build-Release.ps1 -Version 1.0.0-rc.1                  # unsigned, local test
+./build/Build-Manual.ps1 -SkipPdf                               # manual as HTML (any OS)
+```
+
+### Screenshots
+
+`tools/Screenshots` renders the real WPF views with placeholder data (`Fixture.cs`, the in-memory `FakeSonar`)
+to `docs/manual/images/*.png` and `docs/assets/*.png`. `screenshots.yml` runs it on a Windows runner for every
+PR that touches the Manager and uploads the pictures as artifact; commit them from there when the UI changed.
+
 ## Specs
 
 Behaviour is described in `openspec/specs/`. Changes go through `openspec/changes/<name>/` (proposal,

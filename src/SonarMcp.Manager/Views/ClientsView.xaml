@@ -70,7 +70,7 @@
                     <ItemsControl ItemsSource="{Binding TryIt}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding StringFormat=“{0}”}" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding}" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
