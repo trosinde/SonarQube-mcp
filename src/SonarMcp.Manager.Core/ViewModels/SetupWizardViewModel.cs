@@ -82,7 +82,7 @@ public sealed class SetupWizardViewModel : ObservableObject
         {
             if (Set(ref _step, value))
             {
-                foreach (var n in new[] { nameof(IsInstanceStep), nameof(IsProjectsStep), nameof(IsClientsStep), nameof(IsDoneStep), nameof(NextText) })
+                foreach (var n in new[] { nameof(IsInstanceStep), nameof(IsProjectsStep), nameof(IsClientsStep), nameof(IsDoneStep), nameof(NextText), nameof(StepText) })
                 {
                     OnPropertyChanged(n);
                 }
@@ -91,6 +91,8 @@ public sealed class SetupWizardViewModel : ObservableObject
             }
         }
     }
+
+    public string StepText => $"Step {Step + 1} of {StepTitles.Count} · {StepTitles[Step]}";
 
     public bool IsInstanceStep => Step == 0;
 

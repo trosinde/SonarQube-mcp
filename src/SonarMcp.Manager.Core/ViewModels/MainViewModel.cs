@@ -106,6 +106,8 @@ public sealed class MainViewModel : ObservableObject
 
     public int PendingCount => _ctx.Host.PendingApprovals.Count;
 
+    public bool HasPending => PendingCount > 0;
+
     public string PendingMenuText => $"Show open approval ({PendingCount})";
 
     public string StopMenuText => _ctx.Host.IsPaused ? "Resume all server instances" : "Stop all server instances";
@@ -242,7 +244,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         OverallLevel = worst;
-        foreach (var n in new[] { nameof(PendingCount), nameof(PendingMenuText), nameof(StopMenuText), nameof(IsStopped), nameof(FooterVersion) })
+        foreach (var n in new[] { nameof(PendingCount), nameof(HasPending), nameof(PendingMenuText), nameof(StopMenuText), nameof(IsStopped), nameof(FooterVersion) })
         {
             OnPropertyChanged(n);
         }
