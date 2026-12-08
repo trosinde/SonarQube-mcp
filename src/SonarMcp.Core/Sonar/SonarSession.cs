@@ -120,6 +120,23 @@ public sealed class SonarSessionFactory(InstanceStore store, ServerSettings sett
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, (string Fingerprint, SonarSession Session)> _sessions = [];
 
+    /// <summary>Drops projects, matrices and branches of every session ("Restart" and "Clear cache" in the Manager).</summary>
+    public void ClearCaches()
+    {
+        _gate.Wait();
+        try
+        {
+            foreach (var (_, session) in _sessions.Values)
+            {
+                session.ClearCaches();
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<SonarSession> GetAsync(Instance instance, string token, CancellationToken ct)
     {
         var fingerprint = instance.Url + "|" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));

@@ -22,6 +22,9 @@ public sealed class Instance
     /// <summary>Expiry of the stored token as entered or reported by SonarQube; null = unknown / never.</summary>
     public DateTimeOffset? TokenExpiresAt { get; set; }
 
+    /// <summary>Days before expiry from which the Manager warns (yellow, tray reminder).</summary>
+    public int ReminderDays { get; set; } = 7;
+
     /// <summary>Version and edition seen on the last connection test or server start.</summary>
     public DetectedServer? Detected { get; set; }
 
@@ -49,6 +52,7 @@ public sealed class Instance
         AllowHttp = AllowHttp,
         IsDefault = IsDefault,
         TokenExpiresAt = TokenExpiresAt,
+        ReminderDays = ReminderDays,
         Detected = Detected,
         HiddenProjects = [.. HiddenProjects],
         WriteEnabledProjects = [.. WriteEnabledProjects],

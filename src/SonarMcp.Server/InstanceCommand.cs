@@ -80,34 +80,19 @@ internal static class InstanceCommand
                 case "test" when positional.Count >= 1:
                 {
                     var instance = Find(store, positional[0]);
-                    var token = store.GetToken(instance);
-                    var http = new SonarHttp(instance, token, settings, handler?.Invoke());
-                    try
+                    var result = await new ConnectionTester(store, settings, time, handler).TestAsync(instance, ct: ct).ConfigureAwait(false);
+                    if (!result.Ok)
                     {
-                        var (version, edition) = await SonarClient.DetectAsync(http, ct).ConfigureAwait(false);
-                        var caps = ServerCapabilities.From(version, edition);
-                        store.Update(instance.Id, i =>
-                        {
-                            i.Detected = new DetectedServer(version, edition, time.GetUtcNow());
-                            i.LastAuthFailure = null;
-                        });
-                        var projects = await new SonarClient(http, caps).SearchProjectsAsync(ct).ConfigureAwait(false);
-                        output.WriteLine($"{instance.Name}: SonarQube {caps.Version}, edition {caps.Edition ?? "unknown"}");
-                        output.WriteLine($"Severity model: {caps.ModelName} – {string.Join(", ", caps.Severities)}");
-                        output.WriteLine($"Accept transition: {caps.AcceptTransition} · Applications: {(caps.HasApplications ? "yes" : "no")} · Portfolios: {(caps.HasPortfolios ? "yes" : "no")}");
-                        output.WriteLine($"Projects the token can browse: {projects.Count}");
-                        return 0;
-                    }
-                    catch (SonarApiException ex)
-                    {
-                        if (ex.Kind == SonarErrorKind.Unauthorized)
-                        {
-                            store.Update(instance.Id, i => i.LastAuthFailure = time.GetUtcNow());
-                        }
-
-                        error.WriteLine(SecretScrubber.Scrub(ex.Message, token));
+                        error.WriteLine(result.Error);
                         return 1;
                     }
+
+                    var caps = result.Capabilities!;
+                    output.WriteLine($"{instance.Name}: SonarQube {caps.Version}, edition {caps.Edition ?? "unknown"}");
+                    output.WriteLine($"Severity model: {caps.ModelName} – {string.Join(", ", caps.Severities)}");
+                    output.WriteLine($"Accept transition: {caps.AcceptTransition} · Applications: {(caps.HasApplications ? "yes" : "no")} · Portfolios: {(caps.HasPortfolios ? "yes" : "no")}");
+                    output.WriteLine($"Projects the token can browse: {result.Projects.Count}");
+                    return 0;
                 }
 
                 case "hide" or "unhide" when positional.Count >= 2:
