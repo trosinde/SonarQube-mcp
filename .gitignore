@@ -1,0 +1,16 @@
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+*.binlog
+.nuget/
+# never commit configs with secrets
+*.token
+*.pfx
+
+node_modules/
+.claude/worktrees/
