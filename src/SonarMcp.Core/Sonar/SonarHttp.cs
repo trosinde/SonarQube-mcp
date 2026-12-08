@@ -118,7 +118,7 @@ public sealed class SonarHttp
         var suffix = detail is null ? "" : $" SonarQube says: {detail}";
         return status switch
         {
-            401 => new(SonarErrorKind.Unauthorized, $"Token for instance {InstanceName} rejected (401) – expired or revoked; replace it in SonarQube MCP Manager.", status),
+            401 => new(SonarErrorKind.Unauthorized, $"Token for instance {InstanceName} rejected (401) – expired or revoked; replace it in SonarQube MCP Manager (or: sonar-mcp instance set-token {InstanceName}).", status),
             403 => new(SonarErrorKind.Forbidden, $"No permission (403) on {InstanceName} for {path} – the token's user needs “Browse” on the project.{suffix}", status),
             404 => new(SonarErrorKind.NotFound, $"Not found (404) on {InstanceName}: {path}.{suffix}", status),
             400 => new(SonarErrorKind.BadRequest, $"SonarQube ({InstanceName}) rejected the request (400).{suffix}", status),

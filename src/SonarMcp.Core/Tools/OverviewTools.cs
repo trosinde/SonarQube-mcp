@@ -125,8 +125,9 @@ internal static class OverviewTools
             + (worst is null ? "" : "; most severe: " + string.Join(", ", Categories.All.Where(c => totals[c].GetValueOrDefault(worst) > 0).Select(c => $"{c} × {worst} {totals[c][worst]}")))
             + (branch is not null ? $" (branch {branch})" : pr is not null ? $" (pull request {pr})" : all || named is not null ? " (main branches in total)" : "");
 
-        if (matrices.Count > 0)
+        if (matrices.Count > 0 && caps.Model == SeverityModel.Mqr)
         {
+            // Legacy servers have one type per issue; only impacts can span categories.
             notes.Add("An issue with impacts in two categories counts in both rows.");
         }
 

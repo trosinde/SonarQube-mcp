@@ -122,6 +122,12 @@ internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
             Queries.Add(q);
         }
 
+        // Like SonarQube (checked against 26.12): the file facet needs a project filter.
+        if (q.Facets.Contains(FacetKind.File) && q.Projects.Count == 0)
+        {
+            throw new SonarApiException(SonarErrorKind.BadRequest, "Facet(s) 'files' require to also filter by project");
+        }
+
         if (q.Branch is not null && q.Projects.Count == 1 && Branches.TryGetValue(q.Projects[0], out var bs) && !bs.Any(b => b.Name == q.Branch))
         {
             throw new SonarApiException(SonarErrorKind.NotFound, $"Component '{q.Projects[0]}' on branch '{q.Branch}' not found", 404);

@@ -10,7 +10,7 @@ public sealed class FindingToolTests
         using var h = new Harness();
         var (summary, body) = await h.Ok("sonar_findings_by_rule");
 
-        Assert.Equal("7 open findings in 3 rules, 6 files", summary);
+        Assert.Equal("7 open findings in 3 rules, 4 files", summary);
         var rules = body["rules"]!.AsArray();
         Assert.Equal(["java:S2077", "java:S2259", "java:S1192"], rules.Select(r => r!["key"]!.GetValue<string>()));
         var sql = rules[0]!;
@@ -24,6 +24,22 @@ public sealed class FindingToolTests
 
         // numbers only: every search is facet-only
         Assert.All(h.Sonar.Queries, q => Assert.Equal(1, q.PageSize));
+    }
+
+    [Fact]
+    public async Task File_counts_are_left_out_beyond_one_request_of_projects()
+    {
+        using var h = new Harness();
+        for (var i = 0; i < 60; i++)
+        {
+            h.Sonar.Projects.Add(new Core.Sonar.SonarProject($"P{i:D2}", $"Project {i}", null));
+        }
+
+        var (summary, body) = await h.Ok("sonar_findings_by_rule");
+        Assert.Equal("7 open findings in 3 rules", summary);
+        Assert.Null(body["rules"]![0]!["files"]);
+        Assert.Contains(body["notes"]!.AsArray(), n => n!.GetValue<string>().Contains("pass “projects”"));
+        Assert.All(h.Sonar.Queries, q => Assert.Empty(q.Projects));
     }
 
     [Fact]

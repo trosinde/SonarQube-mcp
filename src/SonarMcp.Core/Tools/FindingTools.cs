@@ -74,10 +74,21 @@ internal static class FindingTools
         var selection = await Scope.ProjectsAsync(inv).ConfigureAwait(false);
         var chunks = ProjectChunks(selection, branch, pr);
 
+        // SonarQube answers the file facet only with a project filter: name the projects when they fit
+        // into one request, otherwise leave the file counts out.
+        if (chunks is [{ Count: 0 }] && selection.Projects.Count is > 0 and <= ProjectChunk)
+        {
+            chunks = [selection.Projects.Select(p => p.Key).ToList()];
+        }
+
+        var withFiles = chunks.All(c => c.Count > 0);
+        FacetKind[] fileFacet = withFiles ? [FacetKind.File] : [];
+
         var baseQuery = new IssueQuery { Categories = categories, Severities = severities, Branch = branch, PullRequest = pr, PageSize = 1 };
 
-        // 1) exact totals per rule, 2) per severity the rule counts (for sorting and the breakdown).
-        var totalsTask = FacetAsync(inv, chunks, baseQuery with { Facets = [FacetKind.Rule] }, FacetKind.Rule);
+        // 1) exact totals per rule and the distinct files, 2) per severity the rule counts (for sorting and the breakdown).
+        var distinctFiles = new Dictionary<string, long>(StringComparer.Ordinal);
+        var totalsTask = FacetAsync(inv, chunks, baseQuery with { Facets = [FacetKind.Rule, .. fileFacet] }, FacetKind.Rule, withFiles ? distinctFiles : null);
         var sevList = severities.Count > 0 ? severities : caps.Severities;
         var perSeverityTasks = sevList.Select(s => FacetAsync(inv, chunks, baseQuery with { Severities = [s], Facets = [FacetKind.Rule] }, FacetKind.Rule)).ToList();
         var (ruleTotals, grand) = await totalsTask.ConfigureAwait(false);
@@ -108,7 +119,7 @@ internal static class FindingTools
             var filesCapped = false;
             foreach (var chunk in chunks)
             {
-                var page = await session.Client.SearchIssuesAsync(baseQuery with { Projects = chunk, Rules = [r.Key], Facets = [FacetKind.Project, FacetKind.File] }, ct).ConfigureAwait(false);
+                var page = await session.Client.SearchIssuesAsync(baseQuery with { Projects = chunk, Rules = [r.Key], Facets = [FacetKind.Project, .. fileFacet] }, ct).ConfigureAwait(false);
                 foreach (var v in page.Facet(FacetKind.Project))
                 {
                     projects[v.Value] = projects.GetValueOrDefault(v.Value) + v.Count;
@@ -116,19 +127,23 @@ internal static class FindingTools
 
                 var f = page.Facet(FacetKind.File);
                 files += f.Count;
-                filesCapped |= f.Count >= 100;
+                filesCapped |= f.Count >= FacetLimit;
             }
 
             return (Row: r, Rule: await ruleTask.ConfigureAwait(false), Projects: projects, Files: files, FilesCapped: filesCapped);
         })).ConfigureAwait(false);
 
         inv.FindingCount = grand;
-        var totalFiles = details.Sum(d => d.Files);
+        // Files over all rules, not the sum per rule: a file with findings of two rules counts once.
         var summary = $"{Output.Count(grand, "open finding")} in {Output.Count(rows.Count, "rule")}"
             + (shown.Count < rows.Count ? $" (top {shown.Count} shown)" : "")
-            + $", {Output.Count(totalFiles, "file")}" + (details.Any(d => d.FilesCapped) ? "+" : "");
+            + (withFiles ? $", {Output.Count(distinctFiles.Count, "file")}" + (distinctFiles.Count >= FacetLimit ? "+" : "") : "");
 
         var notes = new List<string>(selection.Notes);
+        if (!withFiles)
+        {
+            notes.Add($"File counts need a project filter in SonarQube and are shown for up to {ProjectChunk} projects – pass “projects” to see them.");
+        }
         if (grand >= IssuePage.SearchLimit)
         {
             notes.Add("SonarQube counts at most 10,000 findings per query – narrow with projects, category or severity.");
@@ -155,7 +170,7 @@ internal static class FindingTools
                 ["severity"] = d.Row.Rank == int.MaxValue ? null : caps.Severities[d.Row.Rank],
                 ["severities"] = d.Row.Severities.Count > 1 ? SeverityJson(d.Row.Severities, caps) : null,
                 ["count"] = d.Row.Count,
-                ["files"] = d.FilesCapped ? $"{d.Files}+" : d.Files,
+                ["files"] = !withFiles ? null : d.FilesCapped ? $"{d.Files}+" : d.Files,
                 ["projects"] = ProjectsJson(d.Projects),
             })),
             ["omittedRules"] = rows.Count > shown.Count ? rows.Count - shown.Count : null,
@@ -186,7 +201,12 @@ internal static class FindingTools
         return o;
     }
 
-    private static async Task<(Dictionary<string, long> Counts, long Total)> FacetAsync(ToolInvocation inv, IReadOnlyList<IReadOnlyList<string>> chunks, IssueQuery query, FacetKind facet)
+    /// <summary>SonarQube returns at most 100 values per facet.</summary>
+    private const int FacetLimit = 100;
+
+    /// <summary>Counts of one facet over all chunks; <paramref name="files"/> optionally collects the file facet of the same requests.</summary>
+    private static async Task<(Dictionary<string, long> Counts, long Total)> FacetAsync(ToolInvocation inv, IReadOnlyList<IReadOnlyList<string>> chunks, IssueQuery query, FacetKind facet,
+        Dictionary<string, long>? files = null)
     {
         var counts = new Dictionary<string, long>(StringComparer.Ordinal);
         long total = 0;
@@ -197,6 +217,15 @@ internal static class FindingTools
             foreach (var v in page.Facet(facet))
             {
                 counts[v.Value] = counts.GetValueOrDefault(v.Value) + v.Count;
+            }
+
+            if (files is not null)
+            {
+                // Chunks hold different projects: prefix the project so equal paths stay apart.
+                foreach (var v in page.Facet(FacetKind.File))
+                {
+                    files[string.Join(",", chunk) + "|" + v.Value] = v.Count;
+                }
             }
         }
 
