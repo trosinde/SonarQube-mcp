@@ -15,5 +15,5 @@
 ## 3. Docs and release
 
 - [x] 3.1 Installation, updates, uninstall, release and screenshots documented; verify `openspec validate --all --strict`
-- [ ] 3.2 Screenshots committed from the artifact; verify manual PDF without placeholders
+- [x] 3.2 Screenshots committed from the artifact; verify manual PDF without placeholders
 - [ ] 3.3 First release `v1.0.0` (signed); verify release assets and an install/update on Windows
