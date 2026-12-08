@@ -1,0 +1,52 @@
+# SonarQube MCP Manager
+
+MCP server for SonarQube in .NET 10 (later plus a WPF tray app that manages instances/tokens, tool
+permissions and approvals). Concept: `docs/konzept/sonarqube-mcp-konzept.md`. Template for structure,
+stack, workflows and process: trosinde/AzDO-mcp.
+
+## Hard rules
+
+- No admin rights, no UAC. Never write outside the user profile (`%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `HKCU`).
+- User data lives in `%LOCALAPPDATA%\SonarMcpData\` – never in the program folder
+  (`%LOCALAPPDATA%\SonarMcp\` is the installer root and is deleted on uninstall).
+- Tokens only DPAPI-encrypted (CurrentUser). Never in plain text on disk, in logs, in tool results, in
+  client configs, in tests or in commits. Error texts go through `SecretScrubber`.
+- No real tokens, server URLs, names or customer data in code, tests, docs or commits.
+  Use placeholders: `https://sonar.example.local`, "Max Muster".
+- Phase 1 is read only: GET endpoints only. Writing endpoints (`add_comment`, `do_transition`,
+  `bulk_change`) only in the code of `sonar_comment` / `sonar_set_status` (Phase 2); `ReadOnlyGuardTests` checks this.
+- Data load: counts via facets with `ps=1`; code and rule texts only in `sonar_analyze_rule` / `sonar_get_finding`.
+- No new NuGet packages in `SonarMcp.Core`, `SonarMcp.Server` without asking the owner. Versions are
+  pinned centrally in `Directory.Packages.props`. No GPL/AGPL dependency (`build/check-licenses.py`).
+- stdout of `sonar-mcp.exe` belongs to the MCP transport – diagnostics only to stderr.
+- Audit log: metadata only (no comment texts, no code). Finding keys are allowed.
+- If a rule here conflicts with a spec under `openspec/`: stop and ask.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/SonarMcp.Core` | instances, DPAPI tokens, Web API client, capabilities, caches, tools, permissions, audit log, pipe client (net10.0) |
+| `src/SonarMcp.Server` | `sonar-mcp.exe --stdio` and `instance` CLI, MCP SDK glue (net10.0) |
+| `tests/SonarMcp.Tests` | xUnit v3, runs as an executable; `FakeSonar` (in-memory `ISonarClient`), `fixtures/` (Web API response examples) |
+| `openspec/` | specs and changes (spec-driven); read before changing behaviour |
+| `docs/konzept/` | the concept (German) |
+| `docs/developer.md` | build, tests, data layout |
+
+## Commands
+
+```bash
+dotnet build SonarMcp.sln
+dotnet run --project tests/SonarMcp.Tests          # all tests (Linux and Windows)
+npx @fission-ai/openspec@1.17.0 validate --all --strict
+python3 build/check-licenses.py SonarMcp.sln
+```
+
+Set `SONARMCP_DATA` to a temp folder for manual server runs so the real profile stays untouched.
+Outside Windows tokens come from `SONARMCP_TOKEN_<INSTANCE>`.
+
+## Conventions
+
+- C# latest, nullable on, warnings are errors.
+- Everything in English: user-facing strings, server messages, docs, code and commits (the concept stays German).
+- Small thematic commits, English messages.
