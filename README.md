@@ -13,10 +13,11 @@ Gives AI agents (Claude Code, OpenCode, VS Code / Copilot) the SonarQube finding
 Plus `sonar_list_branches` (branches and pull requests), `sonar_list_instances` and `ping`.
 For a rule with 40 findings that is about 4 calls instead of more than 100.
 
-> **Status:** Phase 1, changes 1–4 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
+> **Status:** Phase 1, changes 1–5 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
 > the server only reads; it is tested end to end against a simulator and nightly against SonarQube
 > Community Build and 9.9 LTA. The tray app **SonarQube MCP Manager** manages instances, tokens,
-> permissions, approvals and client setup. The installer and writing (comment, accept, false positive) follow.
+> permissions, approvals and client setup. Releases ship a per-user setup with updates, a portable zip and
+> the manual as PDF. Writing (comment, accept, false positive) follows in Phase 2.
 >
 > **[Manual](docs/manual/README.md)** – installation, instances, all tools, permissions, troubleshooting.
 
@@ -35,7 +36,9 @@ The server detects version and edition by itself. Severities are returned as you
 
 1. Create a **SonarQube user token** (My Account → Security) – ideally one only for this server, with an
    expiry date. The token's user needs **Browse** on the projects you want to analyse.
-2. Build or download `sonar-mcp.exe` (see [docs/developer.md](docs/developer.md)).
+2. Download `SonarMcp-win-Setup.exe` from the GitHub Releases and run it – no admin rights; it installs
+   `SonarMcp.Manager.exe` and `sonar-mcp.exe` and keeps them up to date
+   ([installation](docs/manual/installation.md)). Or use the portable zip, or build it yourself.
 3. Add your instance – in **SonarQube MCP Manager** (`SonarMcp.Manager.exe`, the setup wizard opens at the
    first start, see the [manual](docs/manual/manager.md)) or on the command line; the token is read from the input and stored encrypted for your Windows user (DPAPI):
 

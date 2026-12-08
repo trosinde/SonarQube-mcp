@@ -5,6 +5,8 @@ sees, tool permissions, approvals, MCP client setup and the log. It runs for you
 needs no admin rights. The server (`sonar-mcp.exe`) works without it; only tools in mode **Ask** need the
 Manager running.
 
+![Overview](images/overview.png)
+
 ## Tray icon
 
 | Icon | Meaning |
@@ -17,7 +19,9 @@ Manager running.
 Left click opens the Manager; right click opens the menu: the instances with their state, **Open manager**,
 **Show open approval (N)**, **Stop all server instances** / **Resume all server instances**,
 **Start with Windows** and **Exit**. “Start with Windows” writes only your user's `Run` key and starts the
-Manager minimised to the tray.
+Manager minimised to the tray. The setup turns it on; uninstalling removes it.
+
+![Tray menu and approval window](images/tray.png)
 
 ## First start: setup wizard
 
@@ -31,6 +35,8 @@ Without an instance the Manager opens the wizard (later: **+ Instance**):
 3. **MCP clients** – set up your AI clients (see below), or skip.
 4. **Done** – restart the AI client and try a prompt.
 
+![Setup wizard](images/wizard.png)
+
 ## Pages
 
 | Page | What you do there |
@@ -41,6 +47,16 @@ Without an instance the Manager opens the wizard (later: **+ Instance**):
 | **Tools & permissions** | The tree group → tool → instance → project with **Allowed**, **Ask** and **Blocked**. A faded mode is inherited; **↺** removes an override. The right column shows the token's right on the project (read or no access) – a mode can only restrict it. See [Permissions and approval](permissions.md). |
 | **MCP clients** | Claude Code (`claude mcp add`), Claude Desktop and VS Code (the config file is changed in place, other entries and comments stay, a `.bak` is written first) and OpenCode in WSL (a snippet with the WSL path). No config contains a token. |
 | **Log** | Every tool call of the last 30 days – metadata only, no tokens, no code, no comment texts. Filters for period, client, instance and result; **Export**, **Open folder**, **Clear cache** (rule texts and project lists; running servers reload). A waiting call opens its approval window. |
+
+![Instances](images/instances.png)
+
+![Projects](images/projects.png)
+
+![Tools and permissions](images/permissions.png)
+
+![MCP clients](images/clients.png)
+
+![Log](images/log.png)
 
 ¹ Features (branches, applications, portfolios) are read from the instance at every start and test. Tools and
 values an instance cannot serve are hidden from the AI.
@@ -60,3 +76,7 @@ day. An expired or rejected token turns red; replace it on the **Instances** pag
 ## Appearance
 
 The Manager follows the Windows app theme (light or dark) when it starts.
+
+## Updates
+
+The footer shows the version and the update state; see [Installation](installation.md#updates).

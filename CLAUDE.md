@@ -34,6 +34,8 @@ stack, workflows and process: trosinde/AzDO-mcp.
 | `tests/SonarSimulator` | ASP.NET Minimal API simulating the SonarQube Web API (versions, editions, tokens, faults) |
 | `tests/SonarMcp.IntegrationTests` | the real `sonar-mcp` process over stdio against the simulator; `RealServerTests` against a real SonarQube |
 | `tests/integration-project` | small Python project analysed in the SonarQube container (`integration.yml`) |
+| `build/` | `Build-Release.ps1` (publish, sign, Velopack, zip, checksums), `Build-Manual.ps1` + `ManualBuilder` (manual PDF), `Test-ReleaseSignatures.ps1`, licence check |
+| `tools/Screenshots` | renders the real Manager views with placeholder data for the manual (Windows) |
 | `docs/manual/` | user manual (English) |
 | `openspec/` | specs and changes (spec-driven); read before changing behaviour |
 | `docs/konzept/` | the concept (German) |
