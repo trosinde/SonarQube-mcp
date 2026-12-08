@@ -1,0 +1,29 @@
+schema: spec-driven
+
+context: |
+  SonarQube MCP Manager: an MCP server that delivers SonarQube findings per project to AI agents –
+  first as numbers (severity × category matrix), on request single findings with code and rule text –
+  plus (later) a WPF tray app that manages instances/tokens, tool permissions and approvals.
+  Concept: docs/konzept/sonarqube-mcp-konzept.md (German). Template for architecture, stack,
+  pipelines and process: trosinde/AzDO-mcp.
+  - Platform: Windows 10/11, .NET 10, self-contained win-x64. Everything runs as the normal user:
+    no admin rights, no UAC, no writes outside the user profile (%LOCALAPPDATA%, %APPDATA%, HKCU).
+  - Product name in code and paths: SonarMcp. Data root %LOCALAPPDATA%\SonarMcpData\.
+  - Projects: SonarMcp.Core, SonarMcp.Server (sonar-mcp.exe, net10.0, testable on Linux),
+    later SonarMcp.Manager.Core and SonarMcp.Manager (WPF), tests/SonarMcp.Tests (xUnit v3).
+  - Phase 1 is read only: only GET endpoints of the SonarQube Web API. Writing (comment, status)
+    is Phase 2 (change add-write-tools) and lives only in the code of sonar_comment / sonar_set_status.
+  - Data load: counts via facets with ps=1; code and rule texts only for single findings or one
+    rule; rule texts cached on disk (24 h), projects and matrices in memory (5 min); at most 4
+    parallel requests per instance, 30 s timeout, one retry on 429/503.
+  - Secrets: tokens only DPAPI-encrypted (CurrentUser); never in plain text on disk, in logs, in
+    tool results, in client configs, in tests or commits. No real server URLs, tokens, names or
+    customer data in the repo; use placeholders such as https://sonar.example.local, “Max Muster”.
+  - No new NuGet packages in Core/Server/Manager.Core without asking the owner.
+  - Everything in English: artifacts, user-facing strings, server messages and the manual.
+
+rules:
+  specs:
+    - Quote tool names, parameters and messages exactly as the server uses them.
+  tasks:
+    - Every task states how it is verified (test name, command or manual check).
