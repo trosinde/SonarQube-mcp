@@ -12,6 +12,17 @@ Gives the AI the kinds of defects as numbers and the findings of one rule or one
 - **WHEN** `java:S2077` has four open findings in three files (three in SHOP, one in OPS)
 - **THEN** it is listed first with count 4, files 3 and projects SHOP 3, OPS 1
 
+### Requirement: File counts
+The summary of `sonar_findings_by_rule` SHALL count distinct files over all rules. Because SonarQube answers the file facet only with a project filter, the projects SHALL be named when they fit into one request (at most 50); otherwise the file counts SHALL be left out with a note.
+
+#### Scenario: Distinct files
+- **WHEN** `src/Db.java` has findings of two rules
+- **THEN** the summary counts it once
+
+#### Scenario: Many projects
+- **WHEN** no projects are given and the token can browse more than 50 projects
+- **THEN** no request with the file facet is sent, the rules have no file counts and a note asks for `projects`
+
 ### Requirement: Bulk analysis of one rule
 `sonar_analyze_rule` SHALL return the rule description once (page 1) and then the findings of the rule as one package: project, file, line, severity, message and the code around each finding (`contextLines`, default 5, max 20). Findings in the same file SHALL be grouped and share one code excerpt fetched with one request per file; finding lines SHALL be marked with ">".
 

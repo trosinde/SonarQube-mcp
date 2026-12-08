@@ -16,6 +16,13 @@ Shows open findings per project and branch as a severity × category matrix and 
 - **WHEN** a project has no analysis
 - **THEN** it appears with the note "not analysed yet" and no search is sent for it
 
+### Requirement: Impact note
+With the MQR model `sonar_overview` SHALL note that an issue with impacts in two categories counts in both rows; with the legacy model (one type per issue) the note SHALL be left out.
+
+#### Scenario: Legacy server
+- **WHEN** the instance runs SonarQube 9.9
+- **THEN** the overview has no note about impacts in two categories
+
 ### Requirement: Project selection
 Without `projects` all projects the token can browse SHALL be used. Entries SHALL match project keys or names case-insensitively; a single entry that matches none exactly SHALL be used as search text. Unknown projects SHALL be answered with known project keys.
 
