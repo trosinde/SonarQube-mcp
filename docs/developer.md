@@ -11,7 +11,7 @@ without the Manager.
 MCP client ──stdio──▶ sonar-mcp.exe ──HTTPS GET──▶ SonarQube
                           │  ▲
               pipe (Ask)  ▼  │ files (instances, permissions, logs, rule cache)
-                     SonarQube MCP Manager (later)
+                     SonarQube MCP Manager (tray, WPF)
 ```
 
 | Layer | Where | What |
@@ -20,7 +20,14 @@ MCP client ──stdio──▶ sonar-mcp.exe ──HTTPS GET──▶ SonarQube
 | Sessions | `Core/Sonar/SonarSession.cs` | one per instance and process: client, project/matrix/branch caches, rule cache |
 | Client | `Core/Sonar/SonarClient.cs` | typed Web API access; translates `IssueQuery` into MQR or legacy parameters |
 | HTTP | `Core/Sonar/SonarHttp.cs` | GET only, Basic auth, gzip, 4 parallel, 30 s timeout, one retry on 429/503 |
+| Instances | `Core/Instances` | DPAPI token store, `ConnectionTester` (CLI `instance test` and Manager), token traffic light |
 | Capabilities | `Core/Sonar/ServerCapabilities.cs` | version/edition → severity model, severities, transitions, applications, portfolios |
+| Manager logic | `Manager.Core` (net10.0) | view models, pipe host (`ManagerHost`), project catalog (facet counts), client setup, autostart, reminders – unit tested on Linux |
+| Manager UI | `Manager` (WPF, net10.0-windows) | tray icon and menu, approval windows, pages, light/dark colours; no logic beyond binding |
+
+The WPF project builds on Linux (`EnableWindowsTargeting`) but runs only on Windows. Bindings are not
+checked at build time, so keep logic in `Manager.Core` and test it there. Tokens never pass through a
+binding: the `PasswordBox` hands them to the view model in code-behind.
 
 ## Data root
 
@@ -30,6 +37,7 @@ MCP client ──stdio──▶ sonar-mcp.exe ──HTTPS GET──▶ SonarQube
 | `secrets\<id>.bin` | DPAPI-encrypted token |
 | `permissions.json` | modes per group, tool, instance, project |
 | `config.json` | optional limits: `matrixCacheMinutes`, `ruleCacheHours`, `maxParallelRequests`, `timeoutSeconds`, `pageBudgetChars`, `maxBranchesPerProject`, `maxRules` |
+| `reminders.json` | last day a token reminder was shown, per instance (Manager) |
 | `logs\audit-YYYYMMDD.jsonl` | one line per tool call, kept 30 days |
 | `cache\rules\<hash>\*.json` | rule descriptions, 24 h |
 
