@@ -76,6 +76,16 @@ public partial class App : Application
         var sessions = new SonarSessionFactory(store, settings, new RuleCache(paths, TimeSpan.FromHours(Math.Max(0, settings.RuleCacheHours))));
         var env = ManagerEnvironment.FromSystem(Version);
         _host = new ManagerHost(new NamedPipeServerTransport(PipeNames.ForCurrentUser()));
+        var host = _host;
+        var updates = Updater.Create(paths, async () =>
+        {
+            // Servers run from the install folder; their files can only be replaced once they have exited.
+            var left = await host.RequestServersExitAsync(TimeSpan.FromSeconds(5));
+            if (left > 0)
+            {
+                throw new InvalidOperationException($"{left} MCP servers are still running – close the AI clients and try again.");
+            }
+        });
         _ctx = new ManagerContext
         {
             Paths = paths,
@@ -91,6 +101,7 @@ public partial class App : Application
             Environment = env,
             Dialogs = new WpfDialogs(),
             Dispatcher = new WpfDispatcher(Dispatcher),
+            Updates = updates,
         };
 
         _vm = new MainViewModel(_ctx);
@@ -132,6 +143,11 @@ public partial class App : Application
             }
         };
         _timer.Start();
+
+        if (UpdateSettings.Load(paths).CheckOnStart)
+        {
+            _ = updates.CheckAsync();
+        }
 
         if (!e.Args.Contains("--minimized"))
         {

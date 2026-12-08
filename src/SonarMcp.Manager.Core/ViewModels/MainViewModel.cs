@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using SonarMcp.Core.Instances;
 using SonarMcp.Manager.Core.Mvvm;
+using SonarMcp.Manager.Core.Services;
 
 namespace SonarMcp.Manager.Core.ViewModels;
 
@@ -44,6 +45,18 @@ public sealed class MainViewModel : ObservableObject
         NavigateCommand = new RelayCommand(p => Navigate(p as string ?? (p as NavItem)?.Key ?? "overview"));
         ToggleAutostartCommand = new RelayCommand(() => SetAutostart(!Autostart));
         StopAllCommand = new AsyncCommand(ToggleStopAsync);
+        UpdateCommand = new AsyncCommand(ApplyUpdateAsync, () => ctx.Updates?.CanApply == true,
+            ex => ctx.Dialogs.Error("Update", ex.Message));
+        if (ctx.Updates is { } updates)
+        {
+            updates.PropertyChanged += (_, _) => ctx.Dispatcher.Post(() =>
+            {
+                OnPropertyChanged(nameof(FooterVersion));
+                OnPropertyChanged(nameof(CanUpdate));
+                UpdateCommand.RaiseCanExecuteChanged();
+            });
+        }
+
         ctx.ConfigurationChanged += (_, _) => ctx.Dispatcher.Post(RefreshAll);
         ctx.Host.Changed += (_, _) => ctx.Dispatcher.Post(RefreshLive);
         _autostart = ctx.Autostart.IsEnabled;
@@ -92,7 +105,11 @@ public sealed class MainViewModel : ObservableObject
 
     public string FooterInstall => _ctx.Environment.IsInstalled ? "User installation · no admin" : "Portable · no admin";
 
-    public string FooterVersion => $"v{_ctx.Environment.Version} · {_ctx.UpdateStatus}";
+    public string FooterVersion => $"v{_ctx.Environment.Version} · {_ctx.Updates?.StatusText ?? _ctx.UpdateStatus}";
+
+    public AsyncCommand UpdateCommand { get; }
+
+    public bool CanUpdate => _ctx.Updates?.CanApply == true;
 
     public ObservableCollection<TrayInstanceItem> TrayInstances { get; } = [];
 
@@ -183,6 +200,28 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>Called periodically (every 2 s) and on host events.</summary>
+    /// <summary>Asks first: running servers are stopped for the update and the Manager restarts.</summary>
+    private async Task ApplyUpdateAsync()
+    {
+        var updates = _ctx.Updates;
+        if (updates is null || !updates.CanApply)
+        {
+            return;
+        }
+
+        if (!_ctx.Dialogs.Confirm("Update available",
+                $"Install version {updates.AvailableVersion}?\n\nRunning MCP servers are stopped; AI clients lose the SonarQube tools briefly and start them again on the next call. The Manager restarts afterwards."))
+        {
+            return;
+        }
+
+        await updates.ApplyAsync();
+        if (updates.State == UpdateState.Failed)
+        {
+            _ctx.Dialogs.Error("Update failed", updates.Error ?? "unknown error");
+        }
+    }
+
     public void RefreshLive()
     {
         if (Page == Overview)

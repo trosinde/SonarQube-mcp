@@ -20,6 +20,10 @@
     <Using Include="System.IO" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Per-user setup and updates from GitHub Releases (OpenSpec change add-windows-packaging). -->
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\SonarMcp.Core\SonarMcp.Core.csproj" />
     <ProjectReference Include="..\SonarMcp.Manager.Core\SonarMcp.Manager.Core.csproj" />
     <!-- sonar-mcp.exe is shipped next to the Manager. -->
