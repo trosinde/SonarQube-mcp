@@ -1,0 +1,24 @@
+{
+  "total": 1,
+  "p": 1,
+  "ps": 100,
+  "paging": { "pageIndex": 1, "pageSize": 100, "total": 1 },
+  "issues": [
+    {
+      "key": "AU-Tpxb--iU5OvuD2FLy",
+      "component": "my_project:src/main/java/Foo.java",
+      "project": "my_project",
+      "rule": "java:S1144",
+      "status": "REOPENED",
+      "message": "Remove this unused private method.",
+      "line": 12,
+      "type": "BUG",
+      "severity": "MAJOR",
+      "creationDate": "2014-09-04T16:12:28+0200"
+    }
+  ],
+  "facets": [
+    { "property": "severities", "values": [ { "val": "MAJOR", "count": 1 } ] },
+    { "property": "types", "values": [ { "val": "BUG", "count": 1 } ] }
+  ]
+}

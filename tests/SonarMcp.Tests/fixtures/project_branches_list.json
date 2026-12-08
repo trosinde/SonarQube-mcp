@@ -1,0 +1,6 @@
+{
+  "branches": [
+    { "name": "main", "isMain": true, "type": "BRANCH", "status": { "qualityGateStatus": "OK" }, "analysisDate": "2017-04-01T01:15:42+0000", "excludedFromPurge": true },
+    { "name": "feature/foo", "isMain": false, "type": "BRANCH", "status": { "qualityGateStatus": "ERROR" }, "analysisDate": "2017-04-03T13:37:00+0000", "excludedFromPurge": false }
+  ]
+}

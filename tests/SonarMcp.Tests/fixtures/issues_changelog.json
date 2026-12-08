@@ -1,0 +1,5 @@
+{
+  "changelog": [
+    { "user": "max.muster", "userName": "Max Muster", "creationDate": "2014-03-04T23:03:44+0100", "diffs": [ { "key": "issueStatus", "newValue": "ACCEPTED", "oldValue": "OPEN" } ] }
+  ]
+}

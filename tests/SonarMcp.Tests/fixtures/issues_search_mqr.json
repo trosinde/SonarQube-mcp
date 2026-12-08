@@ -1,0 +1,47 @@
+{
+  "paging": { "pageIndex": 1, "pageSize": 100, "total": 2 },
+  "issues": [
+    {
+      "key": "01fc972e-2a3c-433e-bcae-0bd7f88f5123",
+      "component": "com.example:project:src/main/java/com/example/Db.java",
+      "project": "com.example:project",
+      "rule": "java:S2077",
+      "issueStatus": "OPEN",
+      "status": "OPEN",
+      "message": "Make sure using a dynamically formatted SQL query is safe here.",
+      "line": 81,
+      "textRange": { "startLine": 81, "endLine": 83, "startOffset": 0, "endOffset": 10 },
+      "author": "max.muster@example.local",
+      "tags": ["cwe", "sql"],
+      "creationDate": "2013-05-13T17:55:39+0200",
+      "updateDate": "2013-05-13T17:55:39+0200",
+      "type": "VULNERABILITY",
+      "severity": "CRITICAL",
+      "impacts": [
+        { "softwareQuality": "SECURITY", "severity": "BLOCKER" },
+        { "softwareQuality": "MAINTAINABILITY", "severity": "LOW" }
+      ],
+      "comments": [
+        { "key": "7d7c56f5", "login": "max.muster", "htmlText": "<p>Checked &amp; <strong>real</strong></p>", "markdown": "Checked & **real**", "createdAt": "2013-05-14T10:00:00+0000" }
+      ],
+      "transitions": ["confirm", "accept", "falsepositive"]
+    },
+    {
+      "key": "AXyz-file-level",
+      "component": "com.example:project:pom.xml",
+      "project": "com.example:project",
+      "branch": "develop",
+      "rule": "xml:S1234",
+      "status": "OPEN",
+      "message": "File-level finding",
+      "type": "CODE_SMELL",
+      "severity": "MINOR",
+      "impacts": [ { "softwareQuality": "MAINTAINABILITY", "severity": "LOW" } ]
+    }
+  ],
+  "facets": [
+    { "property": "impactSeverities", "values": [ { "val": "BLOCKER", "count": 1 }, { "val": "HIGH", "count": 0 }, { "val": "LOW", "count": 2 } ] },
+    { "property": "impactSoftwareQualities", "values": [ { "val": "SECURITY", "count": 1 }, { "val": "MAINTAINABILITY", "count": 2 } ] },
+    { "property": "rules", "values": [ { "val": "java:S2077", "count": 1 }, { "val": "xml:S1234", "count": 1 } ] }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "rule": {
+    "key": "java:S2077",
+    "repo": "java",
+    "name": "Formatting SQL queries is security-sensitive",
+    "lang": "java",
+    "langName": "Java",
+    "severity": "MAJOR",
+    "type": "SECURITY_HOTSPOT",
+    "impacts": [ { "softwareQuality": "SECURITY", "severity": "HIGH" } ],
+    "descriptionSections": [
+      { "key": "root_cause", "content": "<p>Formatted SQL queries can be <em>difficult</em> to maintain.</p><ul><li>first</li><li>second</li></ul>" },
+      { "key": "how_to_fix", "content": "<h2>Example</h2><pre>String q = \"SELECT * FROM t WHERE id = \" + id;\n  run(q);</pre>" }
+    ]
+  }
+}
