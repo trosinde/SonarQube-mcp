@@ -11,4 +11,6 @@ You will get an answer as soon as the maintainer has reviewed the report.
 ## Release signature
 
 Releases are signed with the self-signed certificate `CN=SonarQube MCP Manager`. The public part is
-`build/signing/SonarMcp.cer`; its thumbprint is added here when `build/Setup-Repository.ps1` has created it.
+`build/signing/SonarMcp.cer`, valid until 2029-12-07:
+
+- SHA-1 thumbprint: `8AE6D52B5B909AC061BC67092924475E3E601600`
