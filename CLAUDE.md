@@ -1,7 +1,7 @@
 # SonarQube MCP Manager
 
-MCP server for SonarQube in .NET 10 (later plus a WPF tray app that manages instances/tokens, tool
-permissions and approvals). Concept: `docs/konzept/sonarqube-mcp-konzept.md`. Template for structure,
+MCP server for SonarQube in .NET 10 plus a WPF tray app (SonarQube MCP Manager) that manages
+instances/tokens, tool permissions and approvals. Concept: `docs/konzept/sonarqube-mcp-konzept.md`. Template for structure,
 stack, workflows and process: trosinde/AzDO-mcp.
 
 ## Hard rules
@@ -16,7 +16,7 @@ stack, workflows and process: trosinde/AzDO-mcp.
 - Phase 1 is read only: GET endpoints only. Writing endpoints (`add_comment`, `do_transition`,
   `bulk_change`) only in the code of `sonar_comment` / `sonar_set_status` (Phase 2); `ReadOnlyGuardTests` checks this.
 - Data load: counts via facets with `ps=1`; code and rule texts only in `sonar_analyze_rule` / `sonar_get_finding`.
-- No new NuGet packages in `SonarMcp.Core`, `SonarMcp.Server` without asking the owner. Versions are
+- No new NuGet packages in `SonarMcp.Core`, `SonarMcp.Server`, `SonarMcp.Manager*` without asking the owner. Versions are
   pinned centrally in `Directory.Packages.props`. No GPL/AGPL dependency (`build/check-licenses.py`).
 - stdout of `sonar-mcp.exe` belongs to the MCP transport – diagnostics only to stderr.
 - Audit log: metadata only (no comment texts, no code). Finding keys are allowed.
@@ -27,6 +27,8 @@ stack, workflows and process: trosinde/AzDO-mcp.
 | Path | What |
 |---|---|
 | `src/SonarMcp.Core` | instances, DPAPI tokens, Web API client, capabilities, caches, tools, permissions, audit log, pipe client (net10.0) |
+| `src/SonarMcp.Manager.Core` | Manager logic without WPF: view models, pipe host, project catalog, client setup (net10.0, tested on Linux) |
+| `src/SonarMcp.Manager` | WPF tray app `SonarMcp.Manager.exe`: tray, approval windows, pages, themes (net10.0-windows) |
 | `src/SonarMcp.Server` | `sonar-mcp.exe --stdio` and `instance` CLI, MCP SDK glue (net10.0) |
 | `tests/SonarMcp.Tests` | xUnit v3, runs as an executable; `FakeSonar` (in-memory `ISonarClient`), `fixtures/` (Web API response examples) |
 | `tests/SonarSimulator` | ASP.NET Minimal API simulating the SonarQube Web API (versions, editions, tokens, faults) |

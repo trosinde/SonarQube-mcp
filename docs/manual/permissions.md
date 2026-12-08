@@ -17,8 +17,8 @@ The most restrictive mode wins, from general to specific:
 3. **Instance** – groups and tools for one instance
 4. **Project** – groups and tools for one project of an instance
 
-A call over several projects asks once for all projects in Ask mode. The Manager edits these settings
-(change 4); until then edit `permissions.json` in the data folder:
+A call over several projects asks once for all projects in Ask mode. The Manager edits these settings on
+the page **Tools & permissions** ([Manager](manager.md)); without it, edit `permissions.json` in the data folder:
 
 ```json
 {

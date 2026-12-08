@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Light mode: colours of the UI proposal (Windows 11). Loaded before Theme.xaml. -->
+    <Color x:Key="AccentColor">#005FB8</Color>
+    <SolidColorBrush x:Key="Accent" Color="#005FB8" />
+    <SolidColorBrush x:Key="AccentHover" Color="#003E92" />
+    <SolidColorBrush x:Key="WindowBg" Color="#F3F3F3" />
+    <SolidColorBrush x:Key="ContentBg" Color="#F9F9F9" />
+    <SolidColorBrush x:Key="CardBg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CardBorder" Color="#E5E5E5" />
+    <SolidColorBrush x:Key="RowBorder" Color="#F0F0F0" />
+    <SolidColorBrush x:Key="Text" Color="#1B1B1B" />
+    <SolidColorBrush x:Key="TextMuted" Color="#5C5C5C" />
+    <SolidColorBrush x:Key="ButtonBg" Color="#FBFBFB" />
+    <SolidColorBrush x:Key="ButtonBorder" Color="#D1D1D1" />
+    <SolidColorBrush x:Key="SubRowBg" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="HoverBg" Color="#0A000000" />
+    <SolidColorBrush x:Key="SelectedBg" Color="#0F000000" />
+    <SolidColorBrush x:Key="InputBg" Color="#FFFFFF" />
+
+    <!-- Traffic light: dot / pill background / pill text -->
+    <SolidColorBrush x:Key="OkDot" Color="#107C10" />
+    <SolidColorBrush x:Key="OkBg" Color="#DFF6DD" />
+    <SolidColorBrush x:Key="OkFg" Color="#0E5C0E" />
+    <SolidColorBrush x:Key="WarnDot" Color="#E3B100" />
+    <SolidColorBrush x:Key="WarnBg" Color="#FFF4CE" />
+    <SolidColorBrush x:Key="WarnFg" Color="#6B4E00" />
+    <SolidColorBrush x:Key="ErrDot" Color="#C42B1C" />
+    <SolidColorBrush x:Key="ErrBg" Color="#FDE7E9" />
+    <SolidColorBrush x:Key="ErrFg" Color="#A4262C" />
+    <SolidColorBrush x:Key="NeutralBg" Color="#F0F0F0" />
+    <SolidColorBrush x:Key="NeutralFg" Color="#4D4D4D" />
+
+</ResourceDictionary>

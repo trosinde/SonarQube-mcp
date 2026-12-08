@@ -1,0 +1,198 @@
+<UserControl x:Class="SonarMcp.Manager.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="HintByLevel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding InstancesHintLevel}" Value="Warning"><Setter Property="Foreground" Value="{StaticResource WarnFg}" /></DataTrigger>
+                <DataTrigger Binding="{Binding InstancesHintLevel}" Value="Error"><Setter Property="Foreground" Value="{StaticResource ErrFg}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Figure" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,24">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Btn}" Content="Restart" Command="{Binding RestartCommand}" Margin="0,0,8,0"
+                            ToolTip="All running servers reload instances and permissions and drop their caches" />
+                    <Button Style="{StaticResource Btn}" Content="{Binding PauseButtonText}" Command="{Binding PauseCommand}" Margin="0,0,8,0"
+                            ToolTip="Stop: every tool call is rejected until “Resume”" />
+                    <Button Style="{StaticResource BtnPrimary}" Content="+ Instance" Command="{Binding AddInstanceCommand}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Overview" Style="{StaticResource H1}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <ContentPresenter Content="{Binding ServerPill}" />
+                        <TextBlock Text="{Binding ServerStatus}" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ServerDetail}" FontSize="13" Foreground="{StaticResource TextMuted}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+
+            <UniformGrid Columns="4" Margin="-6,18,-6,0">
+                <Border Style="{StaticResource Card}" Margin="6,0" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="Instances" Style="{StaticResource Muted}" />
+                        <TextBlock Text="{Binding InstancesText}" Style="{StaticResource Figure}" />
+                        <TextBlock Text="{Binding InstancesHint}" Style="{StaticResource HintByLevel}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="6,0" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="Tool calls today" Style="{StaticResource Muted}" />
+                        <TextBlock Text="{Binding CallsToday}" Style="{StaticResource Figure}" />
+                        <TextBlock Text="{Binding CacheText}" Style="{StaticResource Muted}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="6,0" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="Errors (24 h)" Style="{StaticResource Muted}" />
+                        <TextBlock Text="{Binding Errors24h}" Style="{StaticResource Figure}" />
+                        <TextBlock Text="{Binding ErrorsHint}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="6,0" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="Open approvals" Style="{StaticResource Muted}" />
+                        <TextBlock Text="{Binding PendingCount}" Style="{StaticResource Figure}" />
+                        <Button Style="{StaticResource Link}" Content="{Binding PendingHint}" FontSize="12.5" HorizontalAlignment="Left"
+                                Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="approval" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Instances -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <DockPanel Margin="14,12,14,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Manage"
+                                Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="instances" />
+                        <TextBlock Text="Instances" Style="{StaticResource H2}" />
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="iVer" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="iExp" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="iPrj" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="iFea" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="iSta" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Instance" Style="{StaticResource TableHeader}" />
+                        <TextBlock Grid.Column="1" Text="Version · edition" Style="{StaticResource TableHeader}" />
+                        <TextBlock Grid.Column="2" Text="Token expires" Style="{StaticResource TableHeader}" />
+                        <TextBlock Grid.Column="3" Text="Projects" Style="{StaticResource TableHeader}" />
+                        <TextBlock Grid.Column="4" Text="Features¹" Style="{StaticResource TableHeader}" />
+                        <TextBlock Grid.Column="5" Text="Status" Style="{StaticResource TableHeader}" />
+                    </Grid>
+                    <Border Height="1" Background="{StaticResource CardBorder}" />
+                    <ItemsControl ItemsSource="{Binding Instances}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{StaticResource RowBorder}" BorderThickness="0,0,0,1" Padding="0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="iVer" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="iExp" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="iPrj" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="iFea" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="iSta" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="14,0,8,0" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource Link}" Content="{Binding Name}" FontWeight="Bold" FontSize="13.5" HorizontalAlignment="Left"
+                                                    Command="{Binding DataContext.ManageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock Text="{Binding Host}" FontSize="12" Foreground="{StaticResource TextMuted}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Version}" FontSize="13" Margin="14,0" VerticalAlignment="Center" />
+                                        <ContentPresenter Grid.Column="2" Content="{Binding Expiry}" Margin="14,0" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Projects}" FontSize="13" Margin="14,0" VerticalAlignment="Center" />
+                                        <ItemsControl Grid.Column="4" ItemsSource="{Binding Features}" ItemsPanel="{StaticResource HorizontalPanel}" Margin="14,0" VerticalAlignment="Center">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="9" Height="18" Padding="7,0" Margin="0,0,4,0" Background="{Binding Tone, Converter={StaticResource ToneBg}}">
+                                                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{Binding Tone, Converter={StaticResource ToneFg}}" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <ContentPresenter Grid.Column="5" Content="{Binding Status}" Margin="14,0" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="No instance yet – “+ Instance” sets up server, token and projects in one go." Margin="14,12">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Instances.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding FeaturesNoteText}" FontSize="11.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="14,8,14,10" />
+                </StackPanel>
+            </Border>
+
+            <!-- Active AI sessions -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="14,12"
+                    Visibility="{Binding HasSessions, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Active AI sessions" Style="{StaticResource H2}" Margin="0,0,0,6" />
+                    <ItemsControl ItemsSource="{Binding Sessions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220" />
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Client}" FontSize="13" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ProcessId, StringFormat=PID {0}}" FontSize="12.5" Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Since, StringFormat=running {0}}" FontSize="12.5" Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock Grid.Column="3" Text="{Binding LastCall, StringFormat=last call {0}}" FontSize="12.5" Foreground="{StaticResource TextMuted}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Clients -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="14,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Connect" Command="{Binding ConnectCommand}" />
+                        <TextBlock Text="Clients" Style="{StaticResource H2}" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Clients}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,8,16,0">
+                                    <ContentPresenter DockPanel.Dock="Right" Content="{Binding Status}" VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource TextMuted}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

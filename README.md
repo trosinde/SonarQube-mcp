@@ -13,10 +13,10 @@ Gives AI agents (Claude Code, OpenCode, VS Code / Copilot) the SonarQube finding
 Plus `sonar_list_branches` (branches and pull requests), `sonar_list_instances` and `ping`.
 For a rule with 40 findings that is about 4 calls instead of more than 100.
 
-> **Status:** Phase 1, changes 1–3 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
-> the server works without a user interface and only reads; it is tested end to end against a simulator
-> and nightly against SonarQube Community Build and 9.9 LTA. The tray app (SonarQube MCP Manager),
-> the installer and writing (comment, accept, false positive) follow.
+> **Status:** Phase 1, changes 1–4 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
+> the server only reads; it is tested end to end against a simulator and nightly against SonarQube
+> Community Build and 9.9 LTA. The tray app **SonarQube MCP Manager** manages instances, tokens,
+> permissions, approvals and client setup. The installer and writing (comment, accept, false positive) follow.
 >
 > **[Manual](docs/manual/README.md)** – installation, instances, all tools, permissions, troubleshooting.
 
@@ -36,7 +36,8 @@ The server detects version and edition by itself. Severities are returned as you
 1. Create a **SonarQube user token** (My Account → Security) – ideally one only for this server, with an
    expiry date. The token's user needs **Browse** on the projects you want to analyse.
 2. Build or download `sonar-mcp.exe` (see [docs/developer.md](docs/developer.md)).
-3. Add your instance; the token is read from the input and stored encrypted for your Windows user (DPAPI):
+3. Add your instance – in **SonarQube MCP Manager** (`SonarMcp.Manager.exe`, the setup wizard opens at the
+   first start, see the [manual](docs/manual/manager.md)) or on the command line; the token is read from the input and stored encrypted for your Windows user (DPAPI):
 
    ```powershell
    sonar-mcp.exe instance add PROD https://sonar.example.local
@@ -46,7 +47,8 @@ The server detects version and edition by itself. Severities are returned as you
    `instance test` shows version, edition, severity model and how many projects the token can browse.
    More: `sonar-mcp.exe instance list | set-token | hide | unhide | remove`.
 
-4. Register the server in your MCP client, e.g. Claude Code:
+4. Register the server in your MCP client – the Manager's page **MCP clients** does this for Claude Code,
+   Claude Desktop, VS Code and OpenCode (WSL) – or by hand, e.g. Claude Code:
 
    ```powershell
    claude mcp add sonarqube -- "C:\Path\To\sonar-mcp.exe" --stdio
@@ -66,7 +68,7 @@ The server detects version and edition by itself. Severities are returned as you
 - Read only: the server calls only GET endpoints of the SonarQube Web API.
 - The token is never shown to the AI, never written to logs or client configurations.
 - Every tool can be set to **Allowed**, **Ask** or **Blocked** – globally, per instance or per project
-  (`permissions.json`; the Manager will edit it). Projects can be hidden completely.
+  (`permissions.json`, edited in the Manager). Projects can be hidden completely.
 - Every call is logged (metadata only, no code, no token) under `%LOCALAPPDATA%\SonarMcpData\logs`.
 
 ## Licence

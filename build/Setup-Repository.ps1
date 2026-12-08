@@ -47,15 +47,17 @@ $ruleset = @{
     name        = 'main protection'
     target      = 'branch'
     enforcement = 'active'
-    conditions  = @{ ref_name = @{ include = @('~DEFAULT_BRANCH'); exclude = @() } }
+    conditions  = @{ ref_name = @{ include = @('~DEFAULT_BRANCH', 'refs/heads/main'); exclude = @() } }
     bypass_actors = @(@{ actor_id = 5; actor_type = 'RepositoryRole'; bypass_mode = 'pull_request' })
     rules = @(
         @{ type = 'deletion' },
         @{ type = 'non_fast_forward' },
         @{ type = 'pull_request'; parameters = @{
-            required_approving_review_count   = 1
-            dismiss_stale_reviews_on_push     = $true
-            require_last_push_approval        = $true
+            # Single maintainer: no second reviewer. The owner reviews the PR and merges it;
+            # the required checks below still have to pass.
+            required_approving_review_count   = 0
+            dismiss_stale_reviews_on_push     = $false
+            require_last_push_approval        = $false
             required_review_thread_resolution = $true
             require_code_owner_review         = $false
             allowed_merge_methods             = @('squash')

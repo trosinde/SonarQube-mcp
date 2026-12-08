@@ -88,6 +88,7 @@ var transport = new StdioServerTransport(McpSetup.ServerName, NullLoggerFactory.
 await using var server = McpServer.Create(transport, options, NullLoggerFactory.Instance);
 using var monitor = ToolListMonitor.ForServer(executor, paths, server);
 manager.ReloadRequested += monitor.Trigger;
+manager.ReloadRequested += sessions.ClearCaches;
 // Before an update the Manager asks running servers to exit so sonar-mcp.exe can be replaced.
 manager.ExitRequested += () =>
 {

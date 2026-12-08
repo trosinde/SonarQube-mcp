@@ -1,0 +1,493 @@
+using System.Collections.ObjectModel;
+using SonarMcp.Core;
+using SonarMcp.Core.Instances;
+using SonarMcp.Core.Permissions;
+using SonarMcp.Core.Tools;
+using SonarMcp.Manager.Core.Mvvm;
+
+namespace SonarMcp.Manager.Core.ViewModels;
+
+public enum PermissionLevel
+{
+    Group,
+    Tool,
+    Instance,
+    Project,
+}
+
+/// <summary>One row of the "Tools &amp; permissions" tree.</summary>
+public sealed class PermissionNode : ObservableObject
+{
+    private readonly PermissionsViewModel _owner;
+    private bool _isExpanded;
+
+    internal PermissionNode(PermissionsViewModel owner, PermissionLevel level, ToolGroup group, string? tool, Instance? instance, string? project, string title, string? note, int depth, bool isFixed = false)
+    {
+        _owner = owner;
+        Level = level;
+        Group = group;
+        Tool = tool;
+        Instance = instance;
+        Project = project;
+        Title = title;
+        Note = note;
+        Depth = depth;
+        IsFixed = isFixed;
+        ResetCommand = new RelayCommand(() => Own = null, () => Own is not null);
+        ToggleCommand = new RelayCommand(() => IsExpanded = !IsExpanded, () => HasChildren);
+    }
+
+    public PermissionLevel Level { get; }
+
+    public string LevelText => Level.ToString();
+
+    public ToolGroup Group { get; }
+
+    public string? Tool { get; }
+
+    public Instance? Instance { get; }
+
+    public string? Project { get; }
+
+    public string Title { get; }
+
+    /// <summary>Fixed text beside the title, e.g. "sends source code" or "Phase 2".</summary>
+    public string? Note { get; }
+
+    public int Depth { get; }
+
+    public double IndentWidth => Depth * 22;
+
+    /// <summary>System (always allowed) and the Phase 2 write groups: shown, not configurable.</summary>
+    public bool IsFixed { get; }
+
+    public bool IsEditable => !IsFixed;
+
+    public string? FixedText => !IsFixed ? null : Group == ToolGroup.System ? "always allowed" : "Ask (default)";
+
+    public List<PermissionNode> Children { get; } = [];
+
+    public bool HasChildren => Children.Count > 0;
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (Set(ref _isExpanded, value))
+            {
+                OnPropertyChanged(nameof(ExpanderGlyph));
+                _owner.RebuildVisible();
+            }
+        }
+    }
+
+    public string ExpanderGlyph => !HasChildren ? "" : IsExpanded ? "▾" : "▸";
+
+    public RelayCommand ResetCommand { get; }
+
+    public RelayCommand ToggleCommand { get; }
+
+    /// <summary>Mode set on exactly this row; null = inherited.</summary>
+    public PermissionMode? Own
+    {
+        get => _owner.GetOwn(this);
+        set
+        {
+            if (!IsFixed)
+            {
+                _owner.SetOwn(this, value);
+                ResetCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public (PermissionMode Mode, ModeSource Source) Resolved => _owner.Resolve(this);
+
+    public PermissionMode Mode => Resolved.Mode;
+
+    /// <summary>Faded in the UI: the mode comes from a level above.</summary>
+    public bool IsInherited => Own is null;
+
+    public bool IsAllowed { get => Mode == PermissionMode.Allowed; set { if (value) { Own = PermissionMode.Allowed; } } }
+
+    public bool IsAsk { get => Mode == PermissionMode.Ask; set { if (value) { Own = PermissionMode.Ask; } } }
+
+    public bool IsBlocked { get => Mode == PermissionMode.Blocked; set { if (value) { Own = PermissionMode.Blocked; } } }
+
+    public string Hint => _owner.HintFor(this);
+
+    public bool HintIsException => Own is not null && Level != PermissionLevel.Group;
+
+    /// <summary>Effective right² of the token: read (green), no access (red), ? (grey, not loaded).</summary>
+    public Pill? Right => _owner.RightFor(this);
+
+    public void Refresh()
+    {
+        foreach (var n in new[] { nameof(Own), nameof(Mode), nameof(IsInherited), nameof(IsAllowed), nameof(IsAsk), nameof(IsBlocked), nameof(Hint), nameof(HintIsException), nameof(Right) })
+        {
+            OnPropertyChanged(n);
+        }
+
+        ResetCommand.RaiseCanExecuteChanged();
+    }
+}
+
+/// <summary>Page "Tools &amp; permissions": Group → Tool → Instance → Project.</summary>
+public sealed class PermissionsViewModel : ObservableObject
+{
+    public const string Subtitle = "Group → tool → instance → project. The deepest level with a mode wins; the most restrictive limit always applies.";
+    public const string Footnote1 = "¹ Allowed = runs at once · Ask = approval window, denied after 2 min without answer or when the Manager is not running · Blocked = rejected; blocked everywhere = not offered to the AI. Faded mode = inherited from the level above; ↺ removes an override.";
+    public const string Footnote2 = "² Effective right of the token on the project: read (Browse) or no access. A mode can only restrict it, never extend it. Projects start with the write switch off.";
+
+    private static readonly ToolGroup[] EditableGroups = [ToolGroup.Overview, ToolGroup.Findings];
+    private static readonly HashSet<string> SendsCode = ["sonar_analyze_rule", "sonar_get_finding"];
+
+    private readonly ManagerContext _ctx;
+    private PermissionSettings _draft = new();
+    private IReadOnlyList<Instance> _instances = [];
+    private readonly List<PermissionNode> _roots = [];
+    private bool _isDirty;
+    private bool _loading;
+
+    public PermissionsViewModel(ManagerContext ctx)
+    {
+        _ctx = ctx;
+        SaveCommand = new RelayCommand(() => Save(), () => IsDirty);
+        Reload();
+    }
+
+    public ObservableCollection<PermissionNode> Rows { get; } = [];
+
+    public IReadOnlyList<PermissionNode> Roots => _roots;
+
+    public RelayCommand SaveCommand { get; }
+
+    public string SubtitleText => Subtitle;
+
+    public string Footnote1Text => Footnote1;
+
+    public string Footnote2Text => Footnote2;
+
+    public bool IsDirty
+    {
+        get => _isDirty;
+        private set
+        {
+            if (Set(ref _isDirty, value))
+            {
+                SaveCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>Called when the page is shown: loads project lists not known yet, then rebuilds.</summary>
+    public async Task ShowAsync()
+    {
+        if (!IsDirty)
+        {
+            Reload();
+        }
+
+        var missing = _instances.Where(i => _ctx.Projects.Known(i.Id) is null && _ctx.Instances.HasToken(i)).ToList();
+        var loaded = false;
+        foreach (var i in missing)
+        {
+            try
+            {
+                await _ctx.Projects.LoadAsync(i);
+                loaded = true;
+            }
+            catch (Exception ex) when (ex is SonarMcp.Core.Sonar.SonarApiException or SecretUnreadableException or HttpRequestException or TaskCanceledException)
+            {
+                // Without a list the instance shows only projects that already have a mode.
+            }
+        }
+
+        if (loaded && !IsDirty)
+        {
+            Reload();
+        }
+    }
+
+    public void Reload()
+    {
+        _loading = true;
+        _draft = _ctx.SafePermissions();
+        _instances = _ctx.SafeInstances();
+        var expanded = AllNodes().Where(n => n.IsExpanded).Select(Key).ToHashSet();
+        _roots.Clear();
+
+        var system = new PermissionNode(this, PermissionLevel.Group, ToolGroup.System, null, null, null, "System",
+            string.Join(", ", ToolCatalog.All.Where(t => t.Group == ToolGroup.System).Select(t => t.Name)), 0, isFixed: true);
+        _roots.Add(system);
+
+        foreach (var g in EditableGroups)
+        {
+            var tools = ToolCatalog.All.Where(t => t.Group == g).ToList();
+            var group = new PermissionNode(this, PermissionLevel.Group, g, null, null, null, g.Display(), tools.Count == 1 ? "1 tool" : $"{tools.Count} tools", 0);
+            AddInstances(group, g, null, 1);
+            foreach (var t in tools)
+            {
+                var tool = new PermissionNode(this, PermissionLevel.Tool, g, t.Name, null, null, t.Name, SendsCode.Contains(t.Name) ? "sends source code" : null, 1);
+                AddInstances(tool, g, t.Name, 2);
+                group.Children.Add(tool);
+            }
+
+            _roots.Add(group);
+        }
+
+        _roots.Add(new PermissionNode(this, PermissionLevel.Group, ToolGroup.Comments, null, null, null, "Comments", "Phase 2 · sonar_comment · needs write switch", 0, isFixed: true));
+        _roots.Add(new PermissionNode(this, PermissionLevel.Group, ToolGroup.Status, null, null, null, "Status", "Phase 2 · sonar_set_status · Administer Issues · needs write switch", 0, isFixed: true));
+
+        foreach (var n in AllNodes().Where(n => expanded.Contains(Key(n))))
+        {
+            n.IsExpanded = true;
+        }
+
+        _loading = false;
+        IsDirty = false;
+        RebuildVisible();
+    }
+
+    /// <summary>Projects of an instance: the token's list (when loaded) plus every project that has a mode.</summary>
+    private IReadOnlyList<string> ProjectsOf(Instance i)
+    {
+        var prefix = i.Id + "/";
+        var keys = (_ctx.Projects.Known(i.Id)?.Select(p => p.Key) ?? [])
+            .Concat(_draft.Projects.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).Select(k => k[prefix.Length..]))
+            .Concat(i.HiddenProjects);
+        return keys.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private void AddInstances(PermissionNode parent, ToolGroup g, string? tool, int depth)
+    {
+        foreach (var i in _instances)
+        {
+            var node = new PermissionNode(this, PermissionLevel.Instance, g, tool, i, null, i.Name, OverviewViewModel.HostOf(i.Url), depth);
+            foreach (var p in ProjectsOf(i))
+            {
+                node.Children.Add(new PermissionNode(this, PermissionLevel.Project, g, tool, i, p, p, null, depth + 1));
+            }
+
+            parent.Children.Add(node);
+        }
+    }
+
+    public void RebuildVisible()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        Rows.Clear();
+        void Walk(PermissionNode n)
+        {
+            Rows.Add(n);
+            if (n.IsExpanded)
+            {
+                foreach (var c in n.Children)
+                {
+                    Walk(c);
+                }
+            }
+        }
+
+        foreach (var r in _roots)
+        {
+            Walk(r);
+        }
+    }
+
+    public IEnumerable<PermissionNode> AllNodes()
+    {
+        var stack = new Stack<PermissionNode>(_roots);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            yield return n;
+            foreach (var c in n.Children)
+            {
+                stack.Push(c);
+            }
+        }
+    }
+
+    /// <summary>Finds a row (tests, deep links).</summary>
+    public PermissionNode? Find(ToolGroup group, string? tool = null, string? instanceName = null, string? project = null) =>
+        AllNodes().FirstOrDefault(n => n.Group == group && n.Tool == tool
+                                       && (instanceName is null ? n.Instance is null : n.Instance?.Name == instanceName)
+                                       && (project is null ? n.Project is null : n.Project == project));
+
+    internal PermissionMode? GetOwn(PermissionNode n)
+    {
+        if (n.IsFixed)
+        {
+            return null;
+        }
+
+        var slot = Slot(n, create: false);
+        if (slot is null)
+        {
+            return null;
+        }
+
+        return n.Tool is null
+            ? slot.Groups.TryGetValue(n.Group, out var g) ? g : null
+            : slot.Tools.TryGetValue(n.Tool, out var t) ? t : null;
+    }
+
+    internal void SetOwn(PermissionNode n, PermissionMode? mode)
+    {
+        var slot = Slot(n, create: true)!;
+        if (n.Tool is null)
+        {
+            if (mode is { } m)
+            {
+                slot.Groups[n.Group] = m;
+            }
+            else
+            {
+                slot.Groups.Remove(n.Group);
+            }
+        }
+        else if (mode is { } m)
+        {
+            slot.Tools[n.Tool] = m;
+        }
+        else
+        {
+            slot.Tools.Remove(n.Tool);
+        }
+
+        Changed();
+    }
+
+    internal void Changed()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        IsDirty = true;
+        foreach (var n in AllNodes())
+        {
+            n.Refresh();
+        }
+    }
+
+    internal (PermissionMode, ModeSource) Resolve(PermissionNode n)
+    {
+        if (n.IsFixed)
+        {
+            return (PermissionSettings.DefaultFor(n.Group), ModeSource.Default);
+        }
+
+        return n.Tool is null
+            ? PermissionEvaluator.ResolveGroup(_draft, n.Group, n.Instance?.Id, n.Project)
+            : PermissionEvaluator.Resolve(_draft, ToolCatalog.Find(n.Tool)!, n.Instance?.Id, n.Project);
+    }
+
+    internal string HintFor(PermissionNode n)
+    {
+        if (n.IsFixed)
+        {
+            return n.Group == ToolGroup.System ? "not configurable" : "Phase 2";
+        }
+
+        if (n.Level == PermissionLevel.Group)
+        {
+            return "read";
+        }
+
+        if (n.Own is not null)
+        {
+            return n.Level == PermissionLevel.Project ? "exception" : "override";
+        }
+
+        return n.Resolved.Source switch
+        {
+            ModeSource.Tool => "as tool",
+            ModeSource.InstanceGroup or ModeSource.InstanceTool => "as instance",
+            ModeSource.ProjectGroup => "as project (all tools)",
+            _ => "as group",
+        };
+    }
+
+    internal Pill? RightFor(PermissionNode n)
+    {
+        if (n.Level != PermissionLevel.Project || n.Instance is not { } i || n.Project is not { } key)
+        {
+            return null;
+        }
+
+        if (i.IsHidden(key))
+        {
+            return new Pill("no access", StatusLevel.Error, "Marked not visible on the Projects page");
+        }
+
+        return _ctx.Projects.Known(i.Id) is not { } known
+            ? new Pill("?", null, "Project list not loaded yet")
+            : known.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
+                ? new Pill("read", StatusLevel.Ok, "The token can browse this project")
+                : new Pill("no access", StatusLevel.Error, "The token cannot browse this project");
+    }
+
+    public bool Save()
+    {
+        try
+        {
+            _ctx.Permissions.Save(_draft);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TimeoutException or ConfigurationException)
+        {
+            _ctx.Dialogs.Error("Saving failed", ex.Message);
+            return false;
+        }
+
+        IsDirty = false;
+        _ctx.NotifyConfigurationChanged();
+        Reload();
+        return true;
+    }
+
+    public bool ConfirmLeave()
+    {
+        if (!IsDirty)
+        {
+            return true;
+        }
+
+        return _ctx.Dialogs.AskSaveChanges("Save changed permissions?") switch
+        {
+            true => Save(),
+            false => Discard(),
+            null => false,
+        };
+    }
+
+    private bool Discard()
+    {
+        Reload();
+        return true;
+    }
+
+    private ScopeModes? Slot(PermissionNode n, bool create)
+    {
+        switch (n.Level)
+        {
+            case PermissionLevel.Project:
+                var key = PermissionSettings.ProjectKey(n.Instance!.Id, n.Project!);
+                return create ? _draft.ForProject(key) : _draft.Projects.GetValueOrDefault(key);
+            case PermissionLevel.Instance:
+                return create ? _draft.ForInstance(n.Instance!.Id) : _draft.Instances.GetValueOrDefault(n.Instance!.Id);
+            default:
+                // Global level is the settings object itself.
+                return new ScopeModes { Groups = _draft.Groups, Tools = _draft.Tools };
+        }
+    }
+
+    private static string Key(PermissionNode n) => $"{n.Level}|{n.Group}|{n.Tool}|{n.Instance?.Id}|{n.Project}";
+}

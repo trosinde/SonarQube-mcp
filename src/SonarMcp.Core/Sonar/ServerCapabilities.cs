@@ -40,6 +40,9 @@ public sealed record ServerCapabilities
     /// <summary>Name of the "accept" transition: accept from 10.4, wontfix before.</summary>
     public string AcceptTransition { get; init; } = "accept";
 
+    /// <summary>Branch and pull request analysis (Developer Edition and up); Community has the main branch only.</summary>
+    public bool HasBranches => Edition is "developer" or "enterprise" or "datacenter";
+
     public bool HasApplications => Edition is "developer" or "enterprise" or "datacenter";
 
     public bool HasPortfolios => Edition is "enterprise" or "datacenter";

@@ -137,6 +137,28 @@ public static class PermissionEvaluator
         return s.Groups.TryGetValue(tool.Group, out var g) ? (g, ModeSource.Group) : (PermissionSettings.DefaultFor(tool.Group), ModeSource.Default);
     }
 
+    /// <summary>Mode of a whole group at a level (the "Group" rows of the Manager): project, instance, global, default.</summary>
+    public static (PermissionMode Mode, ModeSource Source) ResolveGroup(PermissionSettings s, ToolGroup group, string? instanceId, string? projectKey)
+    {
+        if (group == ToolGroup.System)
+        {
+            return (PermissionMode.Allowed, ModeSource.Default);
+        }
+
+        if (instanceId is not null && projectKey is not null
+            && s.Projects.TryGetValue(PermissionSettings.ProjectKey(instanceId, projectKey), out var pm) && pm.Groups.TryGetValue(group, out var m))
+        {
+            return (m, ModeSource.ProjectGroup);
+        }
+
+        if (instanceId is not null && s.Instances.TryGetValue(instanceId, out var im) && im.Groups.TryGetValue(group, out m))
+        {
+            return (m, ModeSource.InstanceGroup);
+        }
+
+        return s.Groups.TryGetValue(group, out var g) ? (g, ModeSource.Group) : (PermissionSettings.DefaultFor(group), ModeSource.Default);
+    }
+
     /// <summary>
     /// Effective mode: the most restrictive of hierarchy, visibility and (for write tools) the
     /// project write switch. A mode can only restrict, never extend SonarQube's own rights.
