@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Dev tool, not shipped and not in SonarMcp.sln: renders the real WPF views of the Manager with placeholder
+    data to PNG files for the manual and the README. Windows only; run it from the repository root with
+    dotnet run (project tools/Screenshots, configuration Release). See docs/developer.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>SonarMcp.Screenshots</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- WPF0001: ThemeMode (Fluent) is marked experimental, as in the Manager. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SonarMcp.Core\SonarMcp.Core.csproj" />
+    <ProjectReference Include="..\..\src\SonarMcp.Manager.Core\SonarMcp.Manager.Core.csproj" />
+    <ProjectReference Include="..\..\src\SonarMcp.Manager\SonarMcp.Manager.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Same in-memory SonarQube as the unit tests, so projects, counts and the matrix show real results. -->
+    <Compile Include="..\..\tests\SonarMcp.Tests\FakeSonar.cs" Link="FakeSonar.cs" />
+  </ItemGroup>
+</Project>
