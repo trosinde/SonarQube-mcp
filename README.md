@@ -13,9 +13,12 @@ Gives AI agents (Claude Code, OpenCode, VS Code / Copilot) the SonarQube finding
 Plus `sonar_list_branches` (branches and pull requests), `sonar_list_instances` and `ping`.
 For a rule with 40 findings that is about 4 calls instead of more than 100.
 
-> **Status:** Phase 1, changes 1 and 2 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
-> the server works without a user interface and only reads. The tray app (SonarQube MCP Manager),
+> **Status:** Phase 1, changes 1–3 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
+> the server works without a user interface and only reads; it is tested end to end against a simulator
+> and nightly against SonarQube Community Build and 9.9 LTA. The tray app (SonarQube MCP Manager),
 > the installer and writing (comment, accept, false positive) follow.
+>
+> **[Manual](docs/manual/README.md)** – installation, instances, all tools, permissions, troubleshooting.
 
 ## Supported SonarQube versions
 

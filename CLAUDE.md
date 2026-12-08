@@ -29,6 +29,10 @@ stack, workflows and process: trosinde/AzDO-mcp.
 | `src/SonarMcp.Core` | instances, DPAPI tokens, Web API client, capabilities, caches, tools, permissions, audit log, pipe client (net10.0) |
 | `src/SonarMcp.Server` | `sonar-mcp.exe --stdio` and `instance` CLI, MCP SDK glue (net10.0) |
 | `tests/SonarMcp.Tests` | xUnit v3, runs as an executable; `FakeSonar` (in-memory `ISonarClient`), `fixtures/` (Web API response examples) |
+| `tests/SonarSimulator` | ASP.NET Minimal API simulating the SonarQube Web API (versions, editions, tokens, faults) |
+| `tests/SonarMcp.IntegrationTests` | the real `sonar-mcp` process over stdio against the simulator; `RealServerTests` against a real SonarQube |
+| `tests/integration-project` | small Python project analysed in the SonarQube container (`integration.yml`) |
+| `docs/manual/` | user manual (English) |
 | `openspec/` | specs and changes (spec-driven); read before changing behaviour |
 | `docs/konzept/` | the concept (German) |
 | `docs/developer.md` | build, tests, data layout |
@@ -37,7 +41,8 @@ stack, workflows and process: trosinde/AzDO-mcp.
 
 ```bash
 dotnet build SonarMcp.sln
-dotnet run --project tests/SonarMcp.Tests          # all tests (Linux and Windows)
+dotnet run --project tests/SonarMcp.Tests          # unit and contract tests (Linux and Windows)
+dotnet run --project tests/SonarMcp.IntegrationTests   # end to end against the simulator
 npx @fission-ai/openspec@1.17.0 validate --all --strict
 python3 build/check-licenses.py SonarMcp.sln
 ```
