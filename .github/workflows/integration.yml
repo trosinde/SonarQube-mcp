@@ -1,0 +1,63 @@
+name: Integration
+
+# Level 3: sonar-mcp over stdio against a real SonarQube Community Build in a container, nightly and on demand.
+# The simulator end-to-end tests run in ci.yml on every push.
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+
+jobs:
+  sonarqube:
+    name: SonarQube ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Newest Community Build (MQR model) and the 9.9 LTA (legacy model).
+        image: ['sonarqube:community', 'sonarqube:9.9-community']
+    services:
+      sonarqube:
+        image: ${{ matrix.image }}
+        ports:
+          - 9000:9000
+        env:
+          SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: 'true'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build SonarMcp.sln -c Release
+
+      - name: Prepare SonarQube (password, token, analysis)
+        run: build/integration/prepare-sonarqube.sh
+        env:
+          SONAR_URL: http://localhost:9000
+
+      - name: Integration tests against SonarQube
+        run: >-
+          dotnet run --project tests/SonarMcp.IntegrationTests -c Release --no-build --
+          -class SonarMcp.IntegrationTests.RealServerTests -failSkips
+          -result-trx TestResults/integration.trx
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-${{ strategy.job-index }}
+          path: TestResults/
+          if-no-files-found: warn

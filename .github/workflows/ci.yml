@@ -46,6 +46,9 @@ jobs:
       - name: Test
         run: dotnet run --project tests/SonarMcp.Tests -c Release --no-build -- -result-trx TestResults/SonarMcp.Tests.trx
 
+      - name: End-to-end tests (simulator)
+        run: dotnet run --project tests/SonarMcp.IntegrationTests -c Release --no-build -- -result-trx TestResults/SonarMcp.IntegrationTests.trx
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -70,6 +73,9 @@ jobs:
 
       - name: Test
         run: dotnet run --project tests/SonarMcp.Tests -c Release --no-build
+
+      - name: End-to-end tests (simulator)
+        run: dotnet run --project tests/SonarMcp.IntegrationTests -c Release --no-build
 
       - name: Licence check (no GPL/AGPL)
         run: python3 build/check-licenses.py SonarMcp.sln
