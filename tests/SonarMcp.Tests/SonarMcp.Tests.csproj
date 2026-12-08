@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SonarMcp.Core\SonarMcp.Core.csproj" />
     <ProjectReference Include="..\..\src\SonarMcp.Server\SonarMcp.Server.csproj" />
+    <ProjectReference Include="..\..\src\SonarMcp.Manager.Core\SonarMcp.Manager.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
