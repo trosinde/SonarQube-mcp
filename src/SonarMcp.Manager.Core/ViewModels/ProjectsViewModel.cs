@@ -213,7 +213,7 @@ public sealed class ProjectsViewModel : ObservableObject
             Projects.Add(new ProjectItem(p, instance.IsHidden(p.Key)));
         }
 
-        CountText = $"{(projects.Count == 1 ? "1 project" : $"{projects.Count} projects")} · {ListNote}";
+        CountText = projects.Count == 1 ? "1 project" : $"{projects.Count} projects";
         OnPropertyChanged(nameof(HasBranchList));
         Status = "";
         Selected = Projects.FirstOrDefault();

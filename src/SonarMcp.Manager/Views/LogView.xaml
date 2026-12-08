@@ -75,9 +75,9 @@
                     <DataGridTextColumn Header="Instance · project" Binding="{Binding Scope}" Width="*" />
                     <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="80" />
                     <DataGridTextColumn Header="Duration" Binding="{Binding Duration}" Width="80" />
-                    <DataGridTemplateColumn Header="Result" Width="150">
+                    <DataGridTemplateColumn Header="Result" Width="260">
                         <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate><ContentPresenter Content="{Binding Result}" HorizontalAlignment="Left" /></DataTemplate>
+                            <DataTemplate><ContentPresenter Content="{Binding Result}" HorizontalAlignment="Left" ToolTip="{Binding Result.Text}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>

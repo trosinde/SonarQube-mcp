@@ -125,6 +125,9 @@ public static class Program
         await Page("projects", fx.ProdId, async () =>
         {
             await WaitAsync(() => vm.Projects.Selected is not null && vm.Projects.Matrix.Count > 0, "project matrix");
+            // The web shop has findings in every column; the first project (LEGACY) is all zeros.
+            vm.Projects.Selected = vm.Projects.Projects.First(p => p.Key == "SHOP");
+            await WaitAsync(() => vm.Projects.Matrix.Count > 0, "SHOP matrix");
         }, Path.Combine(manual, "projects.png"), Path.Combine(assets, "feature-projects.png"));
         await Page("tools", null, async () =>
         {
@@ -178,6 +181,7 @@ public static class Program
         {
             (profile, Fixture.DisplayProfile),
             (profile.Replace(@"\", @"\\"), Fixture.DisplayProfile.Replace(@"\", @"\\")),
+            (SonarMcp.Manager.Core.Clients.ClientSetupService.ToWslPath(profile), SonarMcp.Manager.Core.Clients.ClientSetupService.ToWslPath(Fixture.DisplayProfile)),
         };
 
         string Fix(string text) => pairs.Aggregate(text, (t, p) => t.Replace(p.Item1, p.Item2, StringComparison.OrdinalIgnoreCase));
