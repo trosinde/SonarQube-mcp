@@ -17,6 +17,16 @@ dotnet publish src/SonarMcp.Server -c Release -r win-x64 --self-contained -o "$e
 Your data (instances, encrypted tokens, permissions, logs) lives separately in
 `%LOCALAPPDATA%\SonarMcpData\`; updating or removing the program folder does not touch it.
 
+### Release signature
+
+Released files are signed with the self-signed certificate `CN=SonarQube MCP Manager`
+(SHA-1 thumbprint `8AE6D52B5B909AC061BC67092924475E3E601600`, public part in
+`build/signing/SonarMcp.cer`). Check a download before you run it:
+
+```powershell
+(Get-AuthenticodeSignature .\sonar-mcp.exe).SignerCertificate.Thumbprint
+```
+
 ## Register in your MCP client
 
 First set up an instance ([Instances and tokens](instances.md)), then:
