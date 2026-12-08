@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Level 3: the real sonar-mcp process over stdio against the simulator, and optionally against a real SonarQube. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SonarSimulator\SonarSimulator.csproj" />
+    <!-- Build order only: the tests start the server's own output as a separate process. -->
+    <ProjectReference Include="..\..\src\SonarMcp.Server\SonarMcp.Server.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
