@@ -345,6 +345,7 @@ public sealed class Simulator : IAsyncDisposable
             branch = null;
         }
 
+        var unknownRef = false;
         foreach (var project in projects)
         {
             if (Data.Projects.All(x => x.Key != project))
@@ -352,19 +353,19 @@ public sealed class Simulator : IAsyncDisposable
                 return ErrorResult(404, $"Component key '{project}' not found");
             }
 
-            if (branch is not null && !(Options.HasBranches && Data.Branches.GetValueOrDefault(project, []).Contains(branch)))
-            {
-                return ErrorResult(404, $"Branch '{branch}' in project '{project}' not found");
-            }
-
-            if (pullRequest is not null && !(Options.HasBranches && Data.PullRequests.GetValueOrDefault(project, []).Contains(pullRequest)))
-            {
-                return ErrorResult(404, $"Pull request '{pullRequest}' in project '{project}' not found");
-            }
+            // Like SonarQube 2026.x: an unknown branch or pull request is no 404, the search is just empty.
+            unknownRef |= (branch is not null && !(Options.HasBranches && Data.Branches.GetValueOrDefault(project, []).Contains(branch)))
+                || (pullRequest is not null && !(Options.HasBranches && Data.PullRequests.GetValueOrDefault(project, []).Contains(pullRequest)));
         }
 
-        IEnumerable<SimIssue> all = Data.Issues.Where(i => CanBrowse(ctx, i.Project));
-        all = pullRequest is not null ? all.Where(i => i.PullRequest == pullRequest)
+        if (unknownRef && facets.Contains("files"))
+        {
+            return ErrorResult(400, "Facet(s) 'files' require to also filter by project");
+        }
+
+        IEnumerable<SimIssue> all = unknownRef ? [] : Data.Issues.Where(i => CanBrowse(ctx, i.Project));
+        all = unknownRef ? all
+            : pullRequest is not null ? all.Where(i => i.PullRequest == pullRequest)
             : branch is not null ? all.Where(i => i.Branch == branch || (i.Branch is null && i.PullRequest is null))
             : all.Where(i => i.Branch is null && i.PullRequest is null);
 

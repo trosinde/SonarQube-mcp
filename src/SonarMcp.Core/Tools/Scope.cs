@@ -91,6 +91,37 @@ internal static class Scope
         return (branch, pr);
     }
 
+    /// <summary>
+    /// Current SonarQube versions answer an unknown branch or pull request with empty results or a
+    /// misleading 400 instead of 404, so the reference is checked against the project's own lists first.
+    /// </summary>
+    public static async Task EnsureRefAsync(ToolInvocation inv, string project, string? branch, string? pullRequest)
+    {
+        try
+        {
+            if (pullRequest is not null)
+            {
+                var prs = await inv.Sonar.Client.ListPullRequestsAsync(project, inv.CancellationToken).ConfigureAwait(false);
+                if (!prs.Any(p => p.Key == pullRequest))
+                {
+                    throw new ToolArgumentException($"Pull request “{pullRequest}” not found in {project} – see sonar_list_branches with includePullRequests.");
+                }
+            }
+            else if (branch is not null)
+            {
+                var branches = await inv.Sonar.BranchesAsync(project, inv.CancellationToken).ConfigureAwait(false);
+                if (!branches.Any(b => b.Name == branch))
+                {
+                    throw new ToolArgumentException($"Branch “{branch}” not found in {project}. Branches: {string.Join(", ", branches.Select(b => b.Name))}.");
+                }
+            }
+        }
+        catch (SonarApiException)
+        {
+            // The lists are unavailable: let the real request report the problem.
+        }
+    }
+
     /// <summary>Turns "branch not found" into a list of the project's branches.</summary>
     public static async Task<T> OnBranchAsync<T>(ToolInvocation inv, string project, string? branch, string? pullRequest, Func<Task<T>> call)
     {

@@ -73,6 +73,7 @@ internal static class FindingTools
         var limit = inv.Args.IntOr("limit", session.Settings.MaxRules, 1, 200);
         var selection = await Scope.ProjectsAsync(inv).ConfigureAwait(false);
         var chunks = ProjectChunks(selection, branch, pr);
+        await Scope.EnsureRefAsync(inv, selection.Projects[0].Key, branch, pr).ConfigureAwait(false);
 
         // SonarQube answers the file facet only with a project filter: name the projects when they fit
         // into one request, otherwise leave the file counts out.
@@ -279,6 +280,7 @@ internal static class FindingTools
         var pageNo = inv.Args.IntOr("page", 1, 1);
         var selection = await Scope.ProjectsAsync(inv).ConfigureAwait(false);
         var chunks = ProjectChunks(selection, branch, pr);
+        await Scope.EnsureRefAsync(inv, selection.Projects[0].Key, branch, pr).ConfigureAwait(false);
 
         var ruleTask = SafeRuleAsync(session, ruleKey, ct);
         var (issues, total) = await LoadIssuesAsync(inv, chunks, new IssueQuery

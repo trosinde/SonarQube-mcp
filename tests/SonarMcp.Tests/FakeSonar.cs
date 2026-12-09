@@ -128,9 +128,19 @@ internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
             throw new SonarApiException(SonarErrorKind.BadRequest, "Facet(s) 'files' require to also filter by project");
         }
 
-        if (q.Branch is not null && q.Projects.Count == 1 && Branches.TryGetValue(q.Projects[0], out var bs) && !bs.Any(b => b.Name == q.Branch))
+        // Like SonarQube (checked against 26.5): an unknown branch or pull request is no 404 – the search
+        // is empty, and with the file facet it fails like a search without a project filter.
+        var unknownRef = q.Projects.Count == 1
+            && ((q.Branch is not null && Branches.TryGetValue(q.Projects[0], out var bs) && !bs.Any(b => b.Name == q.Branch))
+                || (q.PullRequest is not null && !PullRequests.GetValueOrDefault(q.Projects[0], []).Any(p => p.Key == q.PullRequest)));
+        if (unknownRef)
         {
-            throw new SonarApiException(SonarErrorKind.NotFound, $"Component '{q.Projects[0]}' on branch '{q.Branch}' not found", 404);
+            if (q.Facets.Contains(FacetKind.File))
+            {
+                throw new SonarApiException(SonarErrorKind.BadRequest, "Facet(s) 'files' require to also filter by project", 400);
+            }
+
+            return Task.FromResult(new IssuePage(0, [], q.Facets.ToDictionary(f => f, f => (IReadOnlyList<FacetValue>)[])));
         }
 
         var mainBranches = Branches.Values.SelectMany(b => b).Where(b => b.IsMain).Select(b => b.Name).ToHashSet();
