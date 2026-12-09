@@ -202,6 +202,26 @@ public class ClientSetupTests
         Assert.Equal("{ \"mcpServers\": ", File.ReadAllText(setup.ClaudeDesktopConfig));
     }
 
+    [Fact]
+    public async Task Every_client_card_shows_a_setup_prompt_to_copy_first()
+    {
+        await using var m = new ManagerHarness();
+        var vm = new ClientsViewModel(m.Ctx);
+        Assert.Equal(4, vm.Cards.Count);
+        foreach (var card in vm.Cards)
+        {
+            Assert.Equal(m.Ctx.Clients.Prompt(card.Kind), card.Prompt);
+            Assert.StartsWith("Paste into ", card.PromptTarget, StringComparison.Ordinal);
+            var first = card.Actions[0];
+            Assert.Equal(("Copy prompt", true), (first.Text, first.IsPrimary));
+            first.Command.Execute(null);
+            Assert.Equal(card.Prompt, m.Dialogs.Clipboard);
+        }
+
+        Assert.Contains("claude mcp add --scope user sonarqube", vm.Cards[0].Prompt);
+        Assert.Contains("Claude Code", vm.Cards.First(c => c.Kind == ClientKind.ClaudeDesktop).PromptTarget);
+    }
+
     [Theory]
     [InlineData(@"C:\Users\max\AppData\Local\SonarMcp\current\sonar-mcp.exe", "/mnt/c/Users/max/AppData/Local/SonarMcp/current/sonar-mcp.exe")]
     [InlineData(@"D:\tools\sonar-mcp.exe", "/mnt/d/tools/sonar-mcp.exe")]

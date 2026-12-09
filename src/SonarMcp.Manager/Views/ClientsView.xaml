@@ -49,13 +49,19 @@
                                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Warning}" Foreground="{StaticResource WarnFg}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0"
                                            Visibility="{Binding Warning, Converter={StaticResource NullToVis}}" />
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                               Visibility="{Binding Description, Converter={StaticResource NullToVis}}" />
-                                    <Border Background="{StaticResource SubRowBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="4" Padding="10,8"
-                                            Visibility="{Binding ShowSnippet, Converter={StaticResource BoolToVis}}">
-                                        <TextBox Text="{Binding Snippet, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Text}"
-                                                 FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
+                                    <TextBlock Text="Setup prompt" Style="{StaticResource Label}" />
+                                    <TextBlock Text="{Binding PromptTarget}" Style="{StaticResource Hint}" Margin="0,1,0,4" />
+                                    <Border Background="{StaticResource SubRowBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+                                        <TextBox Text="{Binding Prompt, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Text}"
+                                                 FontSize="12.5" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name, StringFormat=Setup prompt for {0}}" />
                                     </Border>
+                                    <TextBlock Text="Config" Style="{StaticResource Label}" Margin="0,10,0,4" />
+                                    <Border Background="{StaticResource SubRowBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+                                        <TextBox Text="{Binding Snippet, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Text}"
+                                                 FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name, StringFormat=Config for {0}}" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Visibility="{Binding Description, Converter={StaticResource NullToVis}}" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
