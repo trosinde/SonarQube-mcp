@@ -8,7 +8,7 @@ The server SHALL offer `sonar_comment` (group Comments, requires `text`) and `so
 - **THEN** the call fails with "Parameter “comment” is missing." before any request
 
 ### Requirement: Selection of findings
-Both write tools SHALL take exactly one selection: `findingKey` (one finding), `findingKeys` (list) or a filter with `ruleKey` and optionally `projects`, `severity`, `category`, `branch` or `pullRequest`, resolved like `sonar_analyze_rule` (open findings only). No or more than one selection SHALL be refused before any request.
+Both write tools SHALL take exactly one selection: `findingKey` (one finding), `findingKeys` (list) or a filter with `ruleKey` and optionally `projects`, `severity`, `category`, `branch` or `pullRequest`, resolved like `sonar_analyze_rule` (open findings only; for `action=reopen` the accepted and false-positive findings). No or more than one selection SHALL be refused before any request.
 
 #### Scenario: Two selections
 - **WHEN** `sonar_set_status` is called with `findingKey` and `ruleKey`
@@ -61,7 +61,7 @@ The preview SHALL keep each finding's `updateDate` as read in the dry run. Befor
 - **THEN** 18 are written and the answer reports 1 skipped with "changed since the dry run"
 
 ### Requirement: Transitions
-`accept` SHALL use the transition `accept` on SonarQube 10.4 and newer and `wontfix` before; `false_positive` SHALL use `falsepositive`; `reopen` SHALL use `reopen`. A finding whose transitions (read in the dry run) do not contain the needed one SHALL be skipped with "transition not allowed".
+`accept` SHALL use the transition `accept` on SonarQube 10.4 and newer and `wontfix` before; `false_positive` SHALL use `falsepositive`; `reopen` SHALL use `reopen`. A finding whose transitions (read again before writing) do not contain the needed one SHALL be skipped with "transition not allowed".
 
 #### Scenario: Old server
 - **WHEN** `sonar_set_status` with `action=accept` runs against SonarQube 9.9

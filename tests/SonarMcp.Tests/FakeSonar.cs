@@ -6,8 +6,16 @@ namespace SonarMcp.Tests;
 /// In-memory SonarQube behind <see cref="ISonarClient"/>: filters, facets and paging like the Web API,
 /// and records every request so tests can check the data load.
 /// </summary>
-internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
+internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient, ISonarWriter
 {
+    /// <summary>Every write request: (kind, keys, transition, comment).</summary>
+    public List<(string Kind, IReadOnlyList<string> Keys, string? Transition, string? Comment)> Writes { get; } = [];
+
+    /// <summary>Makes every write fail like SonarQube without "Administer Issues".</summary>
+    public bool RefuseWrites { get; set; }
+
+    private DateTimeOffset _clock = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
     public ServerCapabilities Capabilities { get; } = capabilities;
 
     public List<SonarProject> Projects { get; } = [];
@@ -157,7 +165,8 @@ internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
             && (q.Rules.Count == 0 || q.Rules.Contains(i.Rule))
             && (q.IssueKeys.Count == 0 || q.IssueKeys.Contains(i.Key))
             && (q.IssueKeys.Count > 0 || (q.PullRequest is not null ? i.PullRequest == q.PullRequest : q.Branch is null || mainBranches.Contains(q.Branch) ? i.Branch is null && i.PullRequest is null : i.Branch == q.Branch))
-            && (!q.OnlyOpen || i.Status is "OPEN" or "CONFIRMED")
+            && (!q.OnlyOpen || i.Status is "OPEN" or "CONFIRMED" or "REOPENED")
+            && (!q.OnlyResolvedByUser || i.Status is "ACCEPTED" or "FALSE_POSITIVE" || i.Resolution is "WONTFIX" or "FALSE-POSITIVE")
             && (q.Categories.Count == 0 || i.Impacts.Any(x => q.Categories.Contains(x.Category)))
             && (q.Severities.Count == 0 || i.Impacts.Any(x => q.Severities.Contains(x.Severity) && (q.Categories.Count == 0 || q.Categories.Contains(x.Category)))))
             .ToList();
@@ -183,6 +192,91 @@ internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
 
         var page = filtered.Skip((q.Page - 1) * q.PageSize).Take(q.PageSize).ToList();
         return Task.FromResult(new IssuePage(filtered.Count, page, facets));
+    }
+
+    // ---- ISonarWriter ----------------------------------------------------------------------------
+
+    public Task AddCommentAsync(string issueKey, string text, CancellationToken ct)
+    {
+        Writes.Add(("add_comment", [issueKey], null, text));
+        Refuse();
+        Comment(issueKey, text);
+        return Task.CompletedTask;
+    }
+
+    public Task DoTransitionAsync(string issueKey, string transition, CancellationToken ct)
+    {
+        Writes.Add(("do_transition", [issueKey], transition, null));
+        Refuse();
+        if (!Transition(issueKey, transition))
+        {
+            throw new SonarApiException(SonarErrorKind.BadRequest, $"Transition {transition} not allowed", 400);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<BulkChangeResult> BulkChangeAsync(IReadOnlyList<string> issueKeys, string? transition, string? comment, CancellationToken ct)
+    {
+        Writes.Add(("bulk_change", issueKeys, transition, comment));
+        Refuse();
+        var success = 0;
+        foreach (var key in issueKeys)
+        {
+            if (transition is not null && !Transition(key, transition))
+            {
+                continue;
+            }
+
+            if (comment is not null)
+            {
+                Comment(key, comment);
+            }
+
+            success++;
+        }
+
+        return Task.FromResult(new BulkChangeResult(issueKeys.Count, success, issueKeys.Count - success, 0));
+    }
+
+    /// <summary>Simulates someone else changing a finding after a dry run.</summary>
+    public void Touch(string key) => Comment(key, "edited in SonarQube");
+
+    private void Refuse()
+    {
+        if (RefuseWrites)
+        {
+            throw new SonarApiException(SonarErrorKind.Forbidden, "No permission (403) – Administer Issues missing", 403);
+        }
+    }
+
+    private void Comment(string key, string text)
+    {
+        var i = Issues.FindIndex(x => x.Key == key);
+        if (i >= 0)
+        {
+            _clock = _clock.AddMinutes(1);
+            Issues[i] = Issues[i] with { Comments = [.. Issues[i].Comments, new IssueComment(_clock, "Max Muster", text)], UpdateDate = _clock };
+        }
+    }
+
+    private bool Transition(string key, string transition)
+    {
+        var i = Issues.FindIndex(x => x.Key == key);
+        if (i < 0 || !Issues[i].Transitions.Contains(transition))
+        {
+            return false;
+        }
+
+        var modern = Capabilities.HasIssueStatuses;
+        _clock = _clock.AddMinutes(1);
+        Issues[i] = transition switch
+        {
+            "reopen" => Issues[i] with { Status = modern ? "OPEN" : "REOPENED", Resolution = null, Transitions = ["confirm", Capabilities.AcceptTransition, "falsepositive"] },
+            "falsepositive" => Issues[i] with { Status = modern ? "FALSE_POSITIVE" : "RESOLVED", Resolution = "FALSE-POSITIVE", Transitions = ["reopen"] },
+            _ => Issues[i] with { Status = modern ? "ACCEPTED" : "RESOLVED", Resolution = "WONTFIX", Transitions = ["reopen"] },
+        } with { UpdateDate = _clock };
+        return true;
     }
 
     public Task<RuleInfo> GetRuleAsync(string ruleKey, CancellationToken ct)

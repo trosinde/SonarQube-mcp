@@ -39,6 +39,31 @@ public sealed class ToolInvocation
     /// <summary>Applies the permission modes per project (block, ask, allow). Set by the executor.</summary>
     public required Func<IReadOnlyList<string>, Task<ProjectAuthorization>> Authorize { get; init; }
 
+    /// <summary>
+    /// Write tools: applies the modes per project. With <c>null</c> details (dry run) Ask projects pass
+    /// without approval and only Blocked ones drop out; with details the approval is asked for the write.
+    /// </summary>
+    public Func<IReadOnlyList<string>, Ipc.WriteApproval?, Task<ProjectAuthorization>> AuthorizeWrite { get; init; } =
+        (_, _) => throw new InvalidOperationException("Write authorization not set.");
+
+    /// <summary>Display name of the AI client.</summary>
+    public string Client { get; init; } = "";
+
+    /// <summary>Dry-run previews of this process.</summary>
+    public Writes.PreviewStore Previews { get; init; } = new();
+
+    /// <summary>Job records under jobs\. Null in contexts that do not write.</summary>
+    public Writes.JobStore? Jobs { get; init; }
+
+    /// <summary>Set by write tools for the audit record.</summary>
+    public string? WriteStep { get; set; }
+
+    public string? PreviewId { get; set; }
+
+    public string? JobId { get; set; }
+
+    public (int Done, int Skipped, int Failed)? WriteCounts { get; set; }
+
     /// <summary>Set by handlers for the audit record.</summary>
     public IReadOnlyList<string> Projects { get; set; } = [];
 

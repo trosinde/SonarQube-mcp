@@ -58,6 +58,7 @@ try
 {
     paths.EnsureCreated();
     audit.Cleanup();
+    new SonarMcp.Core.Writes.JobStore(paths).Cleanup();
     if (store.GetAll().Count == 0)
     {
         Console.Error.WriteLine("Note: no SonarQube instance configured – open SonarQube MCP Manager.");

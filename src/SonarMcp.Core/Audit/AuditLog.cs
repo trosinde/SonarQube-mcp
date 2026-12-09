@@ -52,6 +52,19 @@ public sealed record AuditRecord
     public string? RequestId { get; init; }
 
     public int ProcessId { get; init; }
+
+    /// <summary>Write tools: "dry run", "execute" or "undo".</summary>
+    public string? Step { get; init; }
+
+    public string? PreviewId { get; init; }
+
+    public string? JobId { get; init; }
+
+    public int? Done { get; init; }
+
+    public int? Skipped { get; init; }
+
+    public int? Failed { get; init; }
 }
 
 /// <summary>Per-day JSONL files under logs\, safe for concurrent writers.</summary>

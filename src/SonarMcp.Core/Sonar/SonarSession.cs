@@ -26,10 +26,11 @@ public sealed class SonarSession
     private readonly TtlCache<string, IReadOnlyList<BranchInfo>> _branches;
     private readonly RuleCache _rules;
 
-    public SonarSession(Instance instance, ISonarClient client, ServerSettings settings, RuleCache rules, TimeProvider? time = null)
+    public SonarSession(Instance instance, ISonarClient client, ServerSettings settings, RuleCache rules, TimeProvider? time = null, ISonarWriter? writer = null)
     {
         Instance = instance;
         Client = client;
+        Writer = writer ?? client as ISonarWriter;
         Settings = settings;
         _rules = rules;
         var lifetime = TimeSpan.FromMinutes(Math.Max(0, settings.MatrixCacheMinutes));
@@ -42,6 +43,9 @@ public sealed class SonarSession
     public Instance Instance { get; internal set; }
 
     public ISonarClient Client { get; }
+
+    /// <summary>Write access for sonar_comment and sonar_set_status; null when the session cannot write.</summary>
+    public ISonarWriter? Writer { get; }
 
     public ServerSettings Settings { get; }
 
@@ -165,7 +169,7 @@ public sealed class SonarSessionFactory(InstanceStore store, ServerSettings sett
                 }
             }
 
-            var session = new SonarSession(instance, new SonarClient(http, ServerCapabilities.From(version, edition)), settings, rules, _time);
+            var session = new SonarSession(instance, new SonarClient(http, ServerCapabilities.From(version, edition)), settings, rules, _time, new SonarWriter(http));
             _sessions[instance.Id] = (fingerprint, session);
             return session;
         }

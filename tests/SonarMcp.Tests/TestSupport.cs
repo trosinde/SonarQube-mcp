@@ -112,7 +112,7 @@ internal sealed class Harness : IDisposable
 {
     private readonly TempDir _dir = new();
 
-    public Harness(FakeSonar? sonar = null, ServerSettings? settings = null, IManagerChannel? manager = null, Action<Instance>? configure = null, bool withToken = true, ISonarClient? client = null)
+    public Harness(FakeSonar? sonar = null, ServerSettings? settings = null, IManagerChannel? manager = null, Action<Instance>? configure = null, bool withToken = true, ISonarClient? client = null, TimeProvider? time = null)
     {
         Paths = _dir.AppPaths;
         Store = new InstanceStore(Paths, new FakeProtector());
@@ -131,7 +131,7 @@ internal sealed class Harness : IDisposable
         Permissions = new PermissionStore(Paths);
         Rules = new RuleCache(Paths, TimeSpan.FromHours(24));
         Manager = manager ?? new FakeManager(ApprovalOutcome.ManagerUnavailable);
-        Executor = new ToolExecutor(Store, new FakeSessionFactory(client ?? Sonar, Settings, Rules), Audit, Permissions, Manager);
+        Executor = new ToolExecutor(Store, new FakeSessionFactory(client ?? Sonar, Settings, Rules), Audit, Permissions, Manager, time);
     }
 
     public AppPaths Paths { get; }

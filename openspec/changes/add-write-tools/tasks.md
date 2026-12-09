@@ -15,12 +15,12 @@
 
 ## 3. Previews, jobs and write tools
 
-- [ ] 3.1 Add `Writes/PreviewStore` (ID `p-` + 8 hex, TTL, single use); verify expiry and reuse refusal in new `PreviewStoreTests`
-- [ ] 3.2 Add `Writes/JobStore` (`jobs\<jobId>.json`, atomic, no comment text, 30-day cleanup); verify in new `JobStoreTests`, including that the comment text is absent from the file
-- [ ] 3.3 Add `Tools/WriteTools.cs` with `sonar_comment` and `sonar_set_status`: selection by keys or filter, dry run answer shape, limit check, comment prefix; register both in `ToolCatalog`; verify dry runs in new `WriteToolTests` with `FakeSonar`
-- [ ] 3.4 Implement execute: refuse mixed arguments, re-read, skip changed/missing/not-allowed findings, write, re-read, done/skipped/failed; verify each `finding-write` scenario in `WriteToolTests`
-- [ ] 3.5 Extend `ToolExecutor`: approval only on execute, `ApprovalRequest` write details, `AuditRecord` step/preview/job/counts; verify in `ExecutorTests` that a dry run asks nothing and the audit line holds no comment text
-- [ ] 3.6 Document both tools in `docs/manual/tools.md` and the permissions in `docs/manual/permissions.md`; verify the examples match the answers in `WriteToolTests`
+- [x] 3.1 Add `Writes/PreviewStore` (ID `p-` + 8 hex, TTL, single use); verify expiry and reuse refusal in new `PreviewStoreTests`
+- [x] 3.2 Add `Writes/JobStore` (`jobs\<jobId>.json`, atomic, no comment text, 30-day cleanup); verify in new `JobStoreTests`, including that the comment text is absent from the file
+- [x] 3.3 Add `Tools/WriteTools.cs` with `sonar_comment` and `sonar_set_status`: selection by keys or filter, dry run answer shape, limit check, comment prefix; register both in `ToolCatalog`; verify dry runs in new `WriteToolTests` with `FakeSonar`
+- [x] 3.4 Implement execute: refuse mixed arguments, re-read, skip changed/missing/not-allowed findings, write, re-read, done/skipped/failed; verify each `finding-write` scenario in `WriteToolTests`
+- [x] 3.5 Extend `ToolExecutor`: approval only on execute, `ApprovalRequest` write details, `AuditRecord` step/preview/job/counts; verify in `ExecutorTests` that a dry run asks nothing and the audit line holds no comment text
+- [x] 3.6 Document both tools in `docs/manual/tools.md` and the permissions in `docs/manual/permissions.md`; verify the examples match the answers in `WriteToolTests`
 
 ## 4. Simulator and end-to-end
 

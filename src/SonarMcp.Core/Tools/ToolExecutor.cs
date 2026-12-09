@@ -5,6 +5,7 @@ using SonarMcp.Core.Instances;
 using SonarMcp.Core.Ipc;
 using SonarMcp.Core.Permissions;
 using SonarMcp.Core.Sonar;
+using SonarMcp.Core.Writes;
 
 namespace SonarMcp.Core.Tools;
 
@@ -27,6 +28,8 @@ public sealed class ToolExecutor
     private readonly PermissionStore _permissions;
     private readonly IManagerChannel _manager;
     private readonly TimeProvider _time;
+    private readonly Writes.PreviewStore _previews;
+    private readonly Writes.JobStore _jobs;
 
     public ToolExecutor(InstanceStore store, ISonarSessionFactory sessions, AuditLog audit,
         PermissionStore? permissions = null, IManagerChannel? manager = null, TimeProvider? time = null)
@@ -37,9 +40,16 @@ public sealed class ToolExecutor
         _permissions = permissions ?? new PermissionStore(store.Paths);
         _manager = manager ?? new NoManagerChannel();
         _time = time ?? TimeProvider.System;
+        _previews = new Writes.PreviewStore(_time);
+        _jobs = new Writes.JobStore(store.Paths, _time);
     }
 
     public PermissionStore Permissions => _permissions;
+
+    /// <summary>Previews of this server process (dry runs of the write tools).</summary>
+    public Writes.PreviewStore Previews => _previews;
+
+    public Writes.JobStore Jobs => _jobs;
 
     public string Instructions()
     {
@@ -98,6 +108,12 @@ public sealed class ToolExecutor
                 CacheHit = session is not null && session.CacheHits > cacheHitsBefore,
                 RequestId = requestId,
                 ProcessId = Environment.ProcessId,
+                Step = invocation?.WriteStep,
+                PreviewId = invocation?.PreviewId,
+                JobId = invocation?.JobId,
+                Done = invocation?.WriteCounts?.Done,
+                Skipped = invocation?.WriteCounts?.Skipped,
+                Failed = invocation?.WriteCounts?.Failed,
             });
             return new ToolCallResult(text, isError);
         }
@@ -127,7 +143,10 @@ public sealed class ToolExecutor
 
             if (tool.NeedsInstance)
             {
-                instance = Resolve(args.String("instance"), out var error);
+                // Executing a preview: its instance, unless "instance" names one.
+                var instanceName = args.String("instance")
+                    ?? (tool.IsWrite && args.String("previewId") is { } pid ? _previews.Peek(pid)?.InstanceName : null);
+                instance = Resolve(instanceName, out var error);
                 if (instance is null)
                 {
                     return Finish(error!, true, AuditOutcome.Error, "no instance");
@@ -136,7 +155,10 @@ public sealed class ToolExecutor
                 if (ToolListing.BlockedEverywhere(tool, instance, settings))
                 {
                     var decision = PermissionEvaluator.Evaluate(tool, instance, null, settings);
-                    return Finish(decision.Reason + ".", true, AuditOutcome.Blocked, "blocked");
+                    var reason = decision.Mode == PermissionMode.Blocked
+                        ? decision.Reason + "."
+                        : $"Blocked: no project of {instance.Name} has the write switch on – the user can turn it on under “Tools & permissions” in SonarQube MCP Manager.";
+                    return Finish(reason, true, AuditOutcome.Blocked, "blocked");
                 }
 
                 token = _store.GetToken(instance);
@@ -156,7 +178,11 @@ public sealed class ToolExecutor
                 Time = _time,
                 Permissions = settings,
                 CancellationToken = ct,
-                Authorize = projects => AuthorizeAsync(tool, instance!, projects, settings, clientName, started, id => requestId = id, ct),
+                Authorize = projects => AuthorizeAsync(tool, instance!, projects, settings, clientName, started, id => requestId = id, null, true, ct),
+                AuthorizeWrite = (projects, write) => AuthorizeAsync(tool, instance!, projects, settings, clientName, started, id => requestId = id, write, write is not null, ct),
+                Client = clientName,
+                Previews = _previews,
+                Jobs = _jobs,
             };
 
             var text = await tool.Handler(invocation).ConfigureAwait(false);
@@ -203,7 +229,7 @@ public sealed class ToolExecutor
     /// Ask projects need one approval for the whole call.
     /// </summary>
     private async Task<ProjectAuthorization> AuthorizeAsync(ToolDefinition tool, Instance instance, IReadOnlyList<string> projects,
-        PermissionSettings settings, string clientName, long started, Action<string> setRequestId, CancellationToken ct)
+        PermissionSettings settings, string clientName, long started, Action<string> setRequestId, WriteApproval? write, bool mayAsk, CancellationToken ct)
     {
         var allowed = new List<string>();
         var ask = new List<string>();
@@ -216,7 +242,7 @@ public sealed class ToolExecutor
                 case PermissionMode.Blocked:
                     refused.Add((p, d.Reason ?? "Tool blocked"));
                     break;
-                case PermissionMode.Ask:
+                case PermissionMode.Ask when mayAsk:
                     ask.Add(p);
                     break;
                 default:
@@ -234,8 +260,12 @@ public sealed class ToolExecutor
                 Tool = tool.Name,
                 Instance = instance.Name,
                 Projects = ask,
-                Title = $"{clientName} wants to run {tool.Name} in {ProjectText(ask)}",
-                Summary = $"{tool.Name} on {instance.Name}: {ask.Count} project(s) – {ProjectText(ask, 10)}",
+                Title = write is null ? $"{clientName} wants to run {tool.Name} in {ProjectText(ask)}" : $"{clientName} wants to {WritePhrase(write, ask)}",
+                Summary = write is null
+                    ? $"{tool.Name} on {instance.Name}: {ask.Count} project(s) – {ProjectText(ask, 10)}"
+                    : $"{tool.Name} on {instance.Name}: {WritePhrase(write, ask)}" + (write.Rule is null ? "" : $" (rule {write.Rule})"),
+                FindingCount = write?.Count,
+                Write = write,
                 CreatedAt = now,
                 ExpiresAt = now + _manager.ApprovalTimeout,
                 ProcessId = Environment.ProcessId,
@@ -252,8 +282,11 @@ public sealed class ToolExecutor
                 Outcome = AuditOutcome.Pending,
                 Result = "waiting for approval",
                 IsWrite = tool.IsWrite,
+                Findings = write?.Count,
                 RequestId = request.RequestId,
                 ProcessId = Environment.ProcessId,
+                Step = write is null ? null : Writes.WriteStep.Execute,
+                PreviewId = write?.PreviewId,
             });
 
             var outcome = await _manager.RequestApprovalAsync(request, ct).ConfigureAwait(false);
@@ -272,6 +305,12 @@ public sealed class ToolExecutor
         }
 
         return new ProjectAuthorization(allowed, refused);
+    }
+
+    private static string WritePhrase(WriteApproval write, IReadOnlyList<string> projects)
+    {
+        var where = projects.Count == 1 ? projects[0] : $"{projects.Count} projects";
+        return (Writes.WriteActions.Parse(write.Action) ?? WriteAction.Comment).Phrase(write.Count, where);
     }
 
     public Instance? Resolve(string? name, out string? error)

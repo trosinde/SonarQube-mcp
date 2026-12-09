@@ -7,6 +7,10 @@ Status SHALL be Blocked for that project with the reason "Blocked for <project> 
 whatever mode the hierarchy gives. The switch SHALL be set on "Tools & permissions" and with
 `sonar-mcp instance write NAME PROJECT on|off`.
 
+#### Scenario: No switch on
+- **WHEN** no project of PROD has the write switch on
+- **THEN** `sonar_comment` and `sonar_set_status` are not offered for PROD and a call is refused with "Blocked: no project of PROD has the write switch on …"
+
 #### Scenario: Switch off
 - **WHEN** group Status is "Allowed" and the write switch of SHOP is off
 - **THEN** `sonar_set_status` for SHOP is refused with "Blocked for SHOP (write switch off)" and nothing is sent

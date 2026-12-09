@@ -40,6 +40,9 @@ public sealed class AppPaths
 
     public string LogsDirectory => Path.Combine(Root, "logs");
 
+    /// <summary>One file per write job (keys, results, status before – never the comment text).</summary>
+    public string JobsDirectory => Path.Combine(Root, "jobs");
+
     public string RuleCacheDirectory => Path.Combine(Root, "cache", "rules");
 
     public string SecretFile(string instanceId) => Path.Combine(SecretsDirectory, instanceId + ".bin");
