@@ -223,7 +223,7 @@ public sealed class Fixture : IAsyncDisposable
         {
             Time = job.Time, Client = "Claude Code", Tool = "sonar_set_status", Instance = "PROD", Project = "SHOP",
             Outcome = AuditOutcome.Ok, Result = "17 done, 2 skipped, 0 failed", Findings = 19, DurationMs = 2310, IsWrite = true,
-            Step = WriteStep.Execute, PreviewId = job.PreviewId, JobId = job.JobId, Done = 17, Skipped = 2, Failed = 0,
+            Step = WriteStep.Execute, PreviewId = job.PreviewId, JobId = job.JobId, RequestId = "r-7f3a9c21", Done = 17, Skipped = 2, Failed = 0,
         });
     }
 
