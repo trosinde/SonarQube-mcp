@@ -24,8 +24,8 @@
 
 ## 4. Simulator and end-to-end
 
-- [ ] 4.1 Add POST `add_comment`, `do_transition`, `bulk_change` to `SonarSimulator` with remembered writes, `/_sim/writes` and 403 for tokens without the right; verify with `curl` against a running simulator and in `SimulatorEndToEndTests`
-- [ ] 4.2 Add end-to-end write tests (dry run, approval stub, execute, overwrite protection, limit, 403); verify `dotnet run --project tests/SonarMcp.IntegrationTests` passes
+- [x] 4.1 Add POST `add_comment`, `do_transition`, `bulk_change` to `SonarSimulator` with remembered writes, `/_sim/writes` and 403 for tokens without the right; verify with `curl` against a running simulator and in `SimulatorEndToEndTests`
+- [x] 4.2 Add end-to-end write tests (dry run, approval stub, execute, overwrite protection, limit, 403); verify `dotnet run --project tests/SonarMcp.IntegrationTests` passes
 
 ## 5. Manager
 

@@ -17,7 +17,8 @@ public sealed record SimIssue(
     IReadOnlyList<SimImpact> Impacts,
     string IssueStatus = "OPEN",
     string? Branch = null,
-    string? PullRequest = null)
+    string? PullRequest = null,
+    string UpdateDate = "2026-11-20T10:01:00+0000")
 {
     public string Component => Project + ":" + File;
 
