@@ -108,6 +108,7 @@ internal static class OverviewTools
                 return (row, (ProjectMatrix?)null);
             }
 
+            await Scope.EnsureRefAsync(inv, p.Key, branch, pr).ConfigureAwait(false);
             var matrix = await Scope.OnBranchAsync(inv, p.Key, branch, pr, () => session.MatrixAsync(p.Key, branch, pr, ct)).ConfigureAwait(false);
             row["analysis"] = Output.Date(p.LastAnalysis);
             row["matrix"] = MatrixJson(matrix, caps);

@@ -14,3 +14,6 @@ TestResults/
 
 node_modules/
 .claude/worktrees/
+
+# local publish output
+/out/

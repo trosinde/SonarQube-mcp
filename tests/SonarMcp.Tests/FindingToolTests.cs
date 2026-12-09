@@ -144,6 +144,19 @@ public sealed class FindingToolTests
     }
 
     [Fact]
+    public async Task Unknown_branch_or_pull_request_is_reported_not_returned_as_zero_findings()
+    {
+        using var h = new Harness();
+        var branch = await h.Error("sonar_analyze_rule", new { ruleKey = "java:S2077", branch = "nope", projects = new[] { "SHOP" } });
+        Assert.Equal("Branch “nope” not found in SHOP. Branches: main, develop.", branch);
+        var byRule = await h.Error("sonar_findings_by_rule", new { branch = "nope", projects = new[] { "SHOP" } });
+        Assert.Equal("Branch “nope” not found in SHOP. Branches: main, develop.", byRule);
+        var pr = await h.Error("sonar_findings_by_rule", new { pullRequest = "99", projects = new[] { "SHOP" } });
+        Assert.StartsWith("Pull request “99” not found in SHOP", pr);
+        await h.Ok("sonar_findings_by_rule", new { pullRequest = "17", projects = new[] { "SHOP" } });
+    }
+
+    [Fact]
     public async Task Get_finding_returns_details_code_comments_and_history()
     {
         using var h = new Harness();
