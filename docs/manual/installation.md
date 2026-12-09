@@ -63,7 +63,11 @@ Released files are signed with the self-signed certificate `CN=SonarQube MCP Man
 
 ## Register in your MCP client
 
-The Manager's page **MCP clients** does this for you. By hand: first set up an instance
+The Manager's page **MCP clients** does this for you: *Write to config* or *Copy command* per client.
+
+![MCP clients](images/clients.png)
+
+By hand: first set up an instance
 ([Instances and tokens](instances.md)), then:
 
 **Claude Code**

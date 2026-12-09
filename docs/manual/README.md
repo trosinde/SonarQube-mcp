@@ -3,6 +3,8 @@
 For users of the SonarQube MCP Server (`sonar-mcp.exe`) and the tray app **SonarQube MCP Manager**.
 Instances and tokens can be set up in the Manager or on the command line.
 
+![SonarQube MCP Manager](images/overview.png)
+
 | Chapter | Contents |
 |---|---|
 | [Installation](installation.md) | Requirements, build or download, register in Claude Code, OpenCode, VS Code |
@@ -13,4 +15,4 @@ Instances and tokens can be set up in the Manager or on the command line.
 | [SonarQube versions](versions.md) | What differs between 9.9, 10.2, 10.4, 10.8, 2025.x and the editions |
 | [Troubleshooting](troubleshooting.md) | Every error message, its cause and the fix |
 
-The manual is published with each release as a PDF (change 5).
+The manual is published with each release as a PDF. The screenshots show placeholder data.

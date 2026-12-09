@@ -13,6 +13,10 @@ Gives AI agents (Claude Code, OpenCode, VS Code / Copilot) the SonarQube finding
 Plus `sonar_list_branches` (branches and pull requests), `sonar_list_instances` and `ping`.
 For a rule with 40 findings that is about 4 calls instead of more than 100.
 
+The tray app **SonarQube MCP Manager** is where you set it up and stay in control:
+
+![SonarQube MCP Manager – overview](docs/assets/hero.png)
+
 > **Status:** Phase 1, changes 1–5 of the [concept](docs/konzept/sonarqube-mcp-konzept.md) –
 > the server only reads; it is tested end to end against a simulator and nightly against SonarQube
 > Community Build and 9.9 LTA. The tray app **SonarQube MCP Manager** manages instances, tokens,
@@ -20,6 +24,17 @@ For a rule with 40 findings that is about 4 calls instead of more than 100.
 > the manual as PDF. Writing (comment, accept, false positive) follows in Phase 2.
 >
 > **[Manual](docs/manual/README.md)** – installation, instances, all tools, permissions, troubleshooting.
+
+## What the Manager shows
+
+| | |
+|---|---|
+| ![Projects](docs/assets/feature-projects.png) | **Projects** – the same severity × category matrix the AI gets from `sonar_overview`, per project and branch. Hide a project from the AI with one click. |
+| ![Permissions with approval window](docs/assets/feature-permissions.png) | **You decide** – every tool Allowed, Ask or Blocked per group, instance and project. In Ask mode an approval window shows what would be sent before anything leaves SonarQube. |
+| ![MCP clients](docs/assets/feature-clients.png) | **MCP clients** – registers the server in Claude Code, Claude Desktop, VS Code and OpenCode (WSL). No token ever goes into a client configuration. |
+| ![Log](docs/assets/feature-log.png) | **Log** – every tool call with client, project, number of findings, duration and result. Metadata only. |
+
+The pictures show placeholder data. More in the [manual](docs/manual/manager.md).
 
 ## Supported SonarQube versions
 
