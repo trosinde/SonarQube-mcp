@@ -88,6 +88,23 @@ dotnet run --project src/SonarMcp.Server -- instance test TEST
 dotnet run --project src/SonarMcp.Server -- --stdio
 ```
 
+## Release
+
+Releases are built by `.github/workflows/release.yml` when a tag `v<major>.<minor>.<patch>` (optionally
+with a prerelease suffix such as `-rc.1`) is pushed. The workflow runs `build/Build-Release.ps1` on
+Windows: build, unit and end-to-end tests, self-contained `win-x64` publish of `sonar-mcp.exe`, signing
+with the release certificate (Actions secrets `SIGNING_PFX_BASE64`, `SIGNING_PFX_PASSWORD`), zip and
+`SHA256SUMS.txt`. The script refuses any certificate other than `build/signing/SonarMcp.cer`. Tags with a
+suffix become prereleases.
+
+```bash
+git tag -a v0.1.0-rc.1 -m "SonarQube MCP Manager 0.1.0-rc.1"
+git push origin v0.1.0-rc.1
+```
+
+Local packaging (Windows): `./build/Build-Release.ps1 -Version 0.1.0-rc.1` (unsigned) or with
+`-CertificateThumbprint`.
+
 ## Specs
 
 Behaviour is described in `openspec/specs/`. Changes go through `openspec/changes/<name>/` (proposal,
