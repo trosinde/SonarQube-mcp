@@ -422,8 +422,9 @@ public class PermissionsViewModelTests
         Assert.Equal(["System", "Overview", "Findings", "Comments", "Status"], vm.Roots.Select(r => r.Title));
         Assert.True(vm.Roots[0].IsFixed);
         Assert.Equal("always allowed", vm.Roots[0].FixedText);
-        vm.Roots[3].Own = PermissionMode.Allowed;
+        vm.Roots[0].Own = PermissionMode.Blocked;
         Assert.False(vm.IsDirty);
+        Assert.False(vm.Roots[3].IsFixed);
 
         var analyze = vm.Find(ToolGroup.Findings, "sonar_analyze_rule")!;
         Assert.Equal("sends source code", analyze.Note);
@@ -456,6 +457,42 @@ public class PermissionsViewModelTests
         Assert.True(p.IsAsk);
         Assert.True(p.IsInherited);
         Assert.Equal("as instance", p.Hint);
+    }
+
+    [Fact]
+    public async Task Write_rows_show_switch_right_and_effective_result()
+    {
+        await using var m = new ManagerHarness(configure: i =>
+        {
+            i.ProjectRights["SHOP"] = new ProjectRights("yes", "yes", DateTimeOffset.UnixEpoch);
+            i.ProjectRights["OPS"] = new ProjectRights("yes", "no", DateTimeOffset.UnixEpoch);
+        });
+        await m.Ctx.Projects.LoadAsync(m.H.Store.Find("PROD")!, ct: TestContext.Current.CancellationToken);
+        var vm = new PermissionsViewModel(m.Ctx);
+
+        var shop = vm.Find(ToolGroup.Status, null, "PROD", "SHOP")!;
+        var ops = vm.Find(ToolGroup.Status, null, "PROD", "OPS")!;
+        var legacy = vm.Find(ToolGroup.Status, null, "PROD", "LEGACY")!;
+        Assert.True(shop.HasWriteSwitch);
+        Assert.False(shop.WriteSwitch);
+        Assert.Equal("Blocked · switch off", shop.Effective);
+        Assert.Equal("write", shop.Right!.Text);
+        Assert.Equal("read only", ops.Right!.Text);
+        Assert.Equal("unknown", legacy.Right!.Text);
+        Assert.Null(vm.Find(ToolGroup.Findings, null, "PROD", "SHOP")!.Effective);
+
+        shop.WriteSwitch = true;
+        ops.WriteSwitch = true;
+        Assert.True(vm.IsDirty);
+        Assert.Equal("Ask", shop.Effective);
+        Assert.Equal("Blocked · no right", ops.Effective);
+        Assert.Equal("Ask", vm.Find(ToolGroup.Comments, null, "PROD", "OPS")!.Effective);
+
+        vm.MaxWriteFindings = 250;
+        Assert.True(vm.Save());
+        Assert.Equal(["OPS", "SHOP"], m.H.Store.Find("PROD")!.WriteEnabledProjects);
+        Assert.Equal(250, ServerSettings.Load(m.H.Paths).MaxWriteFindings);
+        Assert.True(vm.Find(ToolGroup.Comments, null, "PROD", "SHOP")!.WriteSwitch);
     }
 
     [Fact]
@@ -589,6 +626,46 @@ public class ApprovalViewModelTests
         time.Now = time.Now.AddMinutes(5);
         vm.Tick();
         Assert.True(vm.IsExpired);
+    }
+
+    [Fact]
+    public void Write_approval_shows_action_count_comment_and_findings()
+    {
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 8, 14, 32, 0, TimeSpan.Zero));
+        var request = new ApprovalRequest
+        {
+            Client = "Claude Code",
+            Tool = "sonar_set_status",
+            Instance = "PROD",
+            Projects = ["SHOP"],
+            FindingCount = 19,
+            Title = "Claude Code wants to accept 19 findings in SHOP",
+            CreatedAt = time.Now,
+            ExpiresAt = time.Now.AddMinutes(2),
+            Write = new WriteApproval
+            {
+                Action = "accept",
+                ButtonText = "accept 19",
+                Count = 19,
+                Rule = "java:S2077",
+                PreviewId = "p-7f3a91c2",
+                PreviewAt = time.Now.AddMinutes(-1),
+                ChangedSince = 1,
+                Comment = "[AI-assisted review] internal endpoint",
+                First = Enumerable.Range(1, 10).Select(n => new ApprovalFinding($"AX{n}", "src/Db.java", n, "HIGH", "OPEN")).ToList(),
+            },
+        };
+        var vm = new ApprovalViewModel(request, new PermissionSettings(), "id", time);
+
+        Assert.True(vm.IsWrite);
+        Assert.Equal("Claude Code wants to accept 19 findings in SHOP", vm.Headline);
+        Assert.Equal("Allow – accept 19", vm.AllowText);
+        Assert.Equal("[AI-assisted review] internal endpoint", vm.Comment);
+        Assert.Equal(10, vm.Findings.Count);
+        Assert.Contains(vm.Details, d => d is { Label: "Rule", Value: "java:S2077" });
+        Assert.Contains(vm.Details, d => d is { Label: "Findings", Value: "19 (first 10 below)" });
+        Assert.Contains(vm.Details, d => d.Label == "Preview" && d.Value.StartsWith("p-7f3a91c2 · dry run", StringComparison.Ordinal) && d.Value.EndsWith("1 changed since (will be skipped)", StringComparison.Ordinal));
+        Assert.Contains(vm.Details, d => d is { Label: "Why asked", Value: "Ask is the default for this group" });
     }
 }
 

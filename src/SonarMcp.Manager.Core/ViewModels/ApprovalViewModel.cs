@@ -18,6 +18,29 @@ public sealed class ApprovalViewModel : ObservableObject
     {
         Request = request;
         _time = time ?? TimeProvider.System;
+        Write = request.Write;
+        if (Write is { } w)
+        {
+            Headline = string.IsNullOrWhiteSpace(request.Title) ? $"{Client(request)} wants to change {w.Count} findings" : request.Title;
+            AllowText = $"Allow – {w.ButtonText}";
+            Comment = w.Comment;
+            Findings = w.First;
+            Details =
+            [
+                new("Tool", request.Tool),
+                new("Instance", request.Instance ?? "–"),
+                new(request.Projects.Count == 1 ? "Project" : "Projects", ProjectList(request.Projects)),
+                .. w.Branch is { } b ? [new ApprovalDetail("Branch", b)] : w.PullRequest is { } pr ? [new ApprovalDetail("Pull request", pr)] : Array.Empty<ApprovalDetail>(),
+                .. w.Rule is { } rule ? [new ApprovalDetail("Rule", rule)] : Array.Empty<ApprovalDetail>(),
+                new("Findings", w.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + (w.Count > w.First.Count ? $" (first {w.First.Count} below)" : "")),
+                new("Preview", PreviewText(w)),
+                new("Writes", "comment" + (w.Action == "comment" ? "" : " and status") + " in SonarQube, without e-mail notifications"),
+                new("Why asked", WhyAsked(request, settings, instanceId)),
+            ];
+            Tick();
+            return;
+        }
+
         Headline = $"{Client(request)} wants to {Action(request.Tool)} in {ProjectText(request.Projects)}";
         Details =
         [
@@ -37,6 +60,20 @@ public sealed class ApprovalViewModel : ObservableObject
 
     public IReadOnlyList<ApprovalDetail> Details { get; }
 
+    /// <summary>Set for sonar_comment and sonar_set_status.</summary>
+    public WriteApproval? Write { get; }
+
+    public bool IsWrite => Write is not null;
+
+    /// <summary>"Allow" for reads, "Allow – accept 19" for writes.</summary>
+    public string AllowText { get; } = "Allow";
+
+    /// <summary>The comment that will be written. Shown only here, never stored.</summary>
+    public string? Comment { get; }
+
+    /// <summary>The first 10 findings of a write.</summary>
+    public IReadOnlyList<ApprovalFinding> Findings { get; } = [];
+
     /// <summary>"Denied automatically in 1:24".</summary>
     public string Remaining { get => _remaining; private set => Set(ref _remaining, value); }
 
@@ -53,6 +90,23 @@ public sealed class ApprovalViewModel : ObservableObject
 
         Remaining = $"Denied automatically in {(int)left.TotalMinutes}:{left.Seconds:00}";
         OnPropertyChanged(nameof(IsExpired));
+    }
+
+    /// <summary>"p-7f3a91c2 · dry run 10:12 · 1 changed since (skipped)" or "none – one finding, written directly".</summary>
+    public static string PreviewText(WriteApproval w)
+    {
+        if (w.PreviewId is null)
+        {
+            return "none – written directly";
+        }
+
+        var text = w.PreviewId + (w.PreviewAt is { } at ? $" · dry run {at.ToLocalTime():HH:mm}" : "");
+        return w.ChangedSince switch
+        {
+            null => text,
+            0 => text + " · none changed since",
+            var n => text + $" · {n} changed since (will be skipped)",
+        };
     }
 
     private static string Client(ApprovalRequest r) => string.IsNullOrWhiteSpace(r.Client) ? "An AI client" : r.Client;

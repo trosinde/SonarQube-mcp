@@ -102,6 +102,7 @@ public partial class App : Application
             Dialogs = new WpfDialogs(),
             Dispatcher = new WpfDispatcher(Dispatcher),
             Updates = updates,
+            Settings = settings,
         };
 
         _vm = new MainViewModel(_ctx);
