@@ -61,25 +61,10 @@ public sealed class PermissionNode : ObservableObject
     /// <summary>System (always allowed): shown, not configurable.</summary>
     public bool IsFixed { get; }
 
-    /// <summary>Comments and Status: governed by the write switch and the token's right.</summary>
+    /// <summary>Comments and Status: default Blocked, restricted by the token's right.</summary>
     public bool IsWriteGroup => Group.IsWrite();
 
-    /// <summary>Write switch of the project, on project rows of the write groups.</summary>
-    public bool HasWriteSwitch => IsWriteGroup && Level == PermissionLevel.Project;
-
-    public bool WriteSwitch
-    {
-        get => HasWriteSwitch && _owner.GetWriteSwitch(Instance!, Project!);
-        set
-        {
-            if (HasWriteSwitch)
-            {
-                _owner.SetWriteSwitch(Instance!, Project!, value);
-            }
-        }
-    }
-
-    /// <summary>Effective result for write rows: "Ask", "Allowed", "Blocked · switch off", "Blocked · no right".</summary>
+    /// <summary>Effective result for write rows: "Ask", "Allowed", "Blocked", "Blocked · no right".</summary>
     public string? Effective => _owner.EffectiveFor(this);
 
     public bool IsEditable => !IsFixed;
@@ -145,7 +130,7 @@ public sealed class PermissionNode : ObservableObject
 
     public void Refresh()
     {
-        foreach (var n in new[] { nameof(Own), nameof(Mode), nameof(IsInherited), nameof(IsAllowed), nameof(IsAsk), nameof(IsBlocked), nameof(Hint), nameof(HintIsException), nameof(Right), nameof(WriteSwitch), nameof(Effective) })
+        foreach (var n in new[] { nameof(Own), nameof(Mode), nameof(IsInherited), nameof(IsAllowed), nameof(IsAsk), nameof(IsBlocked), nameof(Hint), nameof(HintIsException), nameof(Right), nameof(Effective) })
         {
             OnPropertyChanged(n);
         }
@@ -159,7 +144,7 @@ public sealed class PermissionsViewModel : ObservableObject
 {
     public const string Subtitle = "Group → tool → instance → project. The deepest level with a mode wins; the most restrictive limit always applies.";
     public const string Footnote1 = "¹ Allowed = runs at once · Ask = approval window, denied after 2 min without answer or when the Manager is not running · Blocked = rejected; blocked everywhere = not offered to the AI. Faded mode = inherited from the level above; ↺ removes an override.";
-    public const string Footnote2 = "² Effective right of the token on the project: read (Browse), write (Administer Issues), read only or no access – from the last connection test. A mode can only restrict it, never extend it. Projects start with the write switch off.";
+    public const string Footnote2 = "² Effective right of the token on the project: read (Browse), write (Administer Issues), read only or no access – from the last connection test. A mode can only restrict it, never extend it. Writing (Comments, Status) is Blocked until you set it to Allowed or Ask.";
 
     private static readonly ToolGroup[] EditableGroups = [ToolGroup.Overview, ToolGroup.Findings, ToolGroup.Comments, ToolGroup.Status];
     private static readonly HashSet<string> SendsCode = ["sonar_analyze_rule", "sonar_get_finding"];
@@ -170,7 +155,6 @@ public sealed class PermissionsViewModel : ObservableObject
     private readonly List<PermissionNode> _roots = [];
     private bool _isDirty;
     private bool _loading;
-    private readonly Dictionary<string, HashSet<string>> _writeDraft = [];
     private int _maxWriteFindings;
 
     public PermissionsViewModel(ManagerContext ctx)
@@ -252,12 +236,6 @@ public sealed class PermissionsViewModel : ObservableObject
         _loading = true;
         _draft = _ctx.SafePermissions();
         _instances = _ctx.SafeInstances();
-        _writeDraft.Clear();
-        foreach (var i in _instances)
-        {
-            _writeDraft[i.Id] = new HashSet<string>(i.WriteEnabledProjects, StringComparer.OrdinalIgnoreCase);
-        }
-
         MaxWriteFindings = _ctx.Settings.MaxWriteFindings;
         var expanded = AllNodes().Where(n => n.IsExpanded).Select(Key).ToHashSet();
         _roots.Clear();
@@ -271,8 +249,8 @@ public sealed class PermissionsViewModel : ObservableObject
             var tools = ToolCatalog.All.Where(t => t.Group == g).ToList();
             var note = g switch
             {
-                ToolGroup.Comments => "sonar_comment · needs write switch",
-                ToolGroup.Status => "sonar_set_status · needs write switch and Administer Issues",
+                ToolGroup.Comments => "sonar_comment · writes comments",
+                ToolGroup.Status => "sonar_set_status · needs Administer Issues",
                 _ => tools.Count == 1 ? "1 tool" : $"{tools.Count} tools",
             };
             var group = new PermissionNode(this, PermissionLevel.Group, g, null, null, null, g.Display(), note, 0);
@@ -497,23 +475,7 @@ public sealed class PermissionsViewModel : ObservableObject
                 : new Pill("no access", StatusLevel.Error, "The token cannot browse this project");
     }
 
-    internal bool GetWriteSwitch(Instance i, string project) =>
-        _writeDraft.TryGetValue(i.Id, out var set) && set.Contains(project);
-
-    internal void SetWriteSwitch(Instance i, string project, bool on)
-    {
-        if (!_writeDraft.TryGetValue(i.Id, out var set))
-        {
-            _writeDraft[i.Id] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        }
-
-        if (on ? set.Add(project) : set.Remove(project))
-        {
-            Changed();
-        }
-    }
-
-    /// <summary>Effective result of a write row, with the draft's modes and write switches.</summary>
+    /// <summary>Effective result of a write row, with the draft's modes and the token's rights.</summary>
     internal string? EffectiveFor(PermissionNode n)
     {
         if (!n.IsWriteGroup || n.Level != PermissionLevel.Project)
@@ -521,15 +483,13 @@ public sealed class PermissionsViewModel : ObservableObject
             return null;
         }
 
-        var instance = n.Instance!.Clone();
-        instance.WriteEnabledProjects = [.. _writeDraft.GetValueOrDefault(instance.Id, [])];
+        var instance = n.Instance!;
         var tool = n.Tool is { } name ? ToolCatalog.Find(name)! : ToolCatalog.All.First(t => t.Group == n.Group);
         var d = PermissionEvaluator.Evaluate(tool, instance, n.Project, _draft);
         return d.Mode switch
         {
             PermissionMode.Blocked => d.Kind switch
             {
-                PermissionBlockKind.WriteDisabled => "Blocked · switch off",
                 PermissionBlockKind.NoRight => "Blocked · no right",
                 PermissionBlockKind.NotVisible => "Blocked · not visible",
                 _ => "Blocked",
@@ -543,15 +503,6 @@ public sealed class PermissionsViewModel : ObservableObject
         try
         {
             _ctx.Permissions.Save(_draft);
-            foreach (var i in _instances)
-            {
-                var wanted = _writeDraft.GetValueOrDefault(i.Id, []);
-                if (!wanted.SetEquals(i.WriteEnabledProjects))
-                {
-                    _ctx.Instances.Update(i.Id, x => x.WriteEnabledProjects = wanted.Order(StringComparer.OrdinalIgnoreCase).ToList());
-                }
-            }
-
             if (_ctx.Settings.MaxWriteFindings != MaxWriteFindings)
             {
                 var settings = _ctx.Settings with { MaxWriteFindings = MaxWriteFindings };

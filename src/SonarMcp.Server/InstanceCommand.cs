@@ -1,5 +1,6 @@
 using SonarMcp.Core;
 using SonarMcp.Core.Instances;
+using SonarMcp.Core.Permissions;
 using SonarMcp.Core.Sonar;
 
 namespace SonarMcp.Server;
@@ -17,15 +18,16 @@ internal static class InstanceCommand
                 sonar-mcp instance test <name>
                 sonar-mcp instance hide <name> <projectKey>
                 sonar-mcp instance unhide <name> <projectKey>
-                sonar-mcp instance write <name> <projectKey> on|off
+                sonar-mcp instance write <name> <projectKey> allowed|ask|blocked
                 sonar-mcp instance remove <name>
 
         add and set-token read the token from stdin (one line). Use a SonarQube user token
-        with “Browse” on the wanted projects.
+        with “Browse” on the wanted projects. write sets the mode of the groups Comments and
+        Status for one project (default Blocked: writing is off until switched on).
         """;
 
     public static async Task<int> RunAsync(string[] args, InstanceStore store, ServerSettings settings, TextReader input, TextWriter output, TextWriter error,
-        Func<HttpMessageHandler>? handler = null, TimeProvider? time = null, CancellationToken ct = default)
+        Func<HttpMessageHandler>? handler = null, TimeProvider? time = null, CancellationToken ct = default, PermissionStore? permissions = null)
     {
         var rest = args.SkipWhile(a => a != "instance").Skip(1).ToList();
         var verb = rest.FirstOrDefault();
@@ -115,17 +117,24 @@ internal static class InstanceCommand
                     return 0;
                 }
 
-                case "write" when positional.Count >= 3 && positional[2] is "on" or "off":
+                case "write" when permissions is not null && positional.Count >= 3 && WriteMode(positional[2]) is { } mode:
                 {
                     var instance = Find(store, positional[0]);
                     var key = positional[1];
-                    var on = positional[2] == "on";
-                    store.Update(instance.Id, i => i.SetWrite(key, on));
+                    permissions.Update(s =>
+                    {
+                        var p = s.ForProject(PermissionSettings.ProjectKey(instance.Id, key));
+                        p.Groups[ToolGroup.Comments] = mode;
+                        p.Groups[ToolGroup.Status] = mode;
+                    });
                     var rights = instance.RightsFor(key);
-                    output.WriteLine(on
-                        ? $"Write switch of {key} on {instance.Name} is on – sonar_comment and sonar_set_status may change its findings (mode per “Tools & permissions”, default Ask)."
-                        : $"Write switch of {key} on {instance.Name} is off – write tools are blocked for it.");
-                    if (on && rights.Write == RightValue.No)
+                    output.WriteLine(mode switch
+                    {
+                        PermissionMode.Allowed => $"Writing in {key} on {instance.Name} is Allowed – sonar_comment and sonar_set_status run without asking.",
+                        PermissionMode.Ask => $"Writing in {key} on {instance.Name} is Ask – every write needs approval in SonarQube MCP Manager.",
+                        _ => $"Writing in {key} on {instance.Name} is Blocked.",
+                    });
+                    if (mode != PermissionMode.Blocked && rights.Write == RightValue.No)
                     {
                         output.WriteLine($"Note: the token may not change the status in {key} (Administer Issues missing); only comments are possible.");
                     }
@@ -154,6 +163,14 @@ internal static class InstanceCommand
             return 1;
         }
     }
+
+    private static PermissionMode? WriteMode(string value) => value.ToLowerInvariant() switch
+    {
+        "allowed" => PermissionMode.Allowed,
+        "ask" => PermissionMode.Ask,
+        "blocked" => PermissionMode.Blocked,
+        _ => null,
+    };
 
     private static Instance Find(InstanceStore store, string name) =>
         store.Find(name) ?? throw new ConfigurationException($"Unknown instance “{name}”. Configured: {string.Join(", ", store.GetAll().Select(i => i.Name))}.");

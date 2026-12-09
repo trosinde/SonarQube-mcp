@@ -1,20 +1,5 @@
 ## ADDED Requirements
 
-### Requirement: Write switch per project
-Every project SHALL have a write switch, stored per instance. New projects, and projects found by a new
-connection test, SHALL start with the switch off. With the switch off the tools of the groups Comments and
-Status SHALL be Blocked for that project with the reason "Blocked for <project> (write switch off)",
-whatever mode the hierarchy gives. The switch SHALL be set on "Tools & permissions" and with
-`sonar-mcp instance write NAME PROJECT on|off`.
-
-#### Scenario: No switch on
-- **WHEN** no project of PROD has the write switch on
-- **THEN** `sonar_comment` and `sonar_set_status` are not offered for PROD and a call is refused with "Blocked: no project of PROD has the write switch on …"
-
-#### Scenario: Switch off
-- **WHEN** group Status is "Allowed" and the write switch of SHOP is off
-- **THEN** `sonar_set_status` for SHOP is refused with "Blocked for SHOP (write switch off)" and nothing is sent
-
 ### Requirement: Effective rights from the connection test
 The connection test SHALL determine per project Read and Write with the values `yes`, `no`, `n/a` (no open finding to check) or `?` (not checked yet) and SHALL store them per instance with the time of the test. It SHALL use GET requests only.
 
@@ -36,14 +21,14 @@ SHALL stay allowed because commenting needs Browse only. `n/a` and `?` SHALL NOT
 A mode SHALL only restrict rights, never extend them.
 
 #### Scenario: Comment with read-only token
-- **WHEN** OPS has Write `no`, its write switch is on and Comments is "Allowed"
+- **WHEN** OPS has Write `no` and Comments and Status are "Allowed" for OPS
 - **THEN** `sonar_comment` for OPS runs and `sonar_set_status` for OPS is blocked
 
 ### Requirement: Rights on the permissions page
-"Tools & permissions" SHALL show for the groups Comments and Status per project the mode, the write switch,
-the token right (write, read only, no access, unknown) and the effective result (e.g. "Ask", "Blocked ·
-switch off", "Blocked · no right"). It SHALL show the setting "Max findings per job".
+"Tools & permissions" SHALL show for the groups Comments and Status per project the mode (Allowed, Ask,
+Blocked), the token right (write, read only, no access, unknown) and the effective result (e.g. "Ask",
+"Blocked", "Blocked · no right"). It SHALL show the setting "Max findings per job".
 
 #### Scenario: Effective column
-- **WHEN** LEGACY has the write switch off and Status is "Ask"
-- **THEN** the Status row of LEGACY shows "Blocked · switch off"
+- **WHEN** Status is "Ask" for OPS and OPS has Write `no`
+- **THEN** the Status row of OPS shows "Blocked · no right"

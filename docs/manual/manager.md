@@ -44,7 +44,7 @@ Without an instance the Manager opens the wizard (later: **+ Instance**):
 | **Overview** | Server state with **Restart** (servers reload instances and permissions and drop caches) and **Stop**/**Resume**, figures for instances, tool calls today, errors and open approvals, the instances with version, token expiry and features¹, active AI sessions and clients. |
 | **Instances** | Edit name, URL, default instance, `http://` permission, token expiry and reminder (3, 7, 14 or 30 days before). **Replace** enters a new token; a stored token is never shown again (“stored · ••••”). **Test connection**, **Projects …**, **Remove** (deletes the token too). |
 | **Projects** | Per project the Blocker+High and all open findings, the severity × category matrix the AI gets from `sonar_overview`, branches and pull requests (Developer edition and above). **Hide from the AI** / **Show to the AI**, **Open in SonarQube**. |
-| **Tools & permissions** | The tree group → tool → instance → project with **Allowed**, **Ask** and **Blocked**. A faded mode is inherited; **↺** removes an override. The right column shows the token's right on the project (read or no access) – a mode can only restrict it. For **Comments** and **Status** each project has a **Write** switch (off by default), the token's write right from the last connection test (write, read only, no access, `?` before a test) and the effective result (“Blocked · switch off”, “Blocked · no right”). **Max findings per job** limits one write (default 1000). See [Permissions and approval](permissions.md). |
+| **Tools & permissions** | The tree group → tool → instance → project with **Allowed**, **Ask** and **Blocked**. A faded mode is inherited; **↺** removes an override. The right column shows the token's right on the project (read or no access) – a mode can only restrict it. **Comments** and **Status** start as **Blocked**: switch writing on per group, instance or project with **Allowed** or **Ask**. Their project rows show the token's write right from the last connection test (write, read only, no access, `?` before a test) and the effective result (e.g. “Ask”, “Blocked · no right”). **Max findings per job** limits one write (default 1000). See [Permissions and approval](permissions.md). |
 | **MCP clients** | Claude Code (`claude mcp add`), Claude Desktop and VS Code (the config file is changed in place, other entries and comments stay, a `.bak` is written first) and OpenCode in WSL (a snippet with the WSL path). No config contains a token. |
 | **Log** | Every tool call of the last 30 days – metadata only, no tokens, no code, no comment texts. Filters for period, client, instance and result; **Export**, **Open folder**, **Clear cache** (rule texts and project lists; running servers reload). A waiting call opens its approval window. The filter **Write jobs and previews** shows the dry runs and writes; selecting a job shows its preview, approval, the result per finding (done, skipped, failed, with the reason) and **Undo** for a status job. |
 
@@ -54,7 +54,7 @@ Without an instance the Manager opens the wizard (later: **+ Instance**):
 
 ![Tools and permissions](images/permissions.png)
 
-![Write switches and rights of the Status group](images/permissions-write.png)
+![Writing switched on for SHOP in the Status group, with the token rights](images/permissions-write.png)
 
 ![MCP clients](images/clients.png)
 

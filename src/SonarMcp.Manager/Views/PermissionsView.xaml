@@ -26,15 +26,13 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="236" />
-                        <ColumnDefinition Width="92" />
                         <ColumnDefinition Width="124" />
                         <ColumnDefinition Width="220" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Level" Style="{StaticResource TableHeader}" Margin="12,7" />
                     <TextBlock Grid.Column="1" Text="Mode¹" Style="{StaticResource TableHeader}" Margin="12,7" />
-                    <TextBlock Grid.Column="2" Text="Write" Style="{StaticResource TableHeader}" Margin="12,7" ToolTip="Write switch of the project (Comments and Status)" />
-                    <TextBlock Grid.Column="3" Text="Token right²" Style="{StaticResource TableHeader}" Margin="12,7" />
-                    <TextBlock Grid.Column="4" Text="Effective · note" Style="{StaticResource TableHeader}" Margin="12,7" />
+                    <TextBlock Grid.Column="2" Text="Token right²" Style="{StaticResource TableHeader}" Margin="12,7" />
+                    <TextBlock Grid.Column="3" Text="Effective · note" Style="{StaticResource TableHeader}" Margin="12,7" />
                 </Grid>
                 <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource CardBorder}" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -46,7 +44,6 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="236" />
-                                            <ColumnDefinition Width="92" />
                                             <ColumnDefinition Width="124" />
                                             <ColumnDefinition Width="220" />
                                         </Grid.ColumnDefinitions>
@@ -81,15 +78,12 @@
                                                     Command="{Binding ResetCommand}" Visibility="{Binding IsInherited, Converter={StaticResource InvBoolToVis}}" />
                                         </StackPanel>
 
-                                        <CheckBox Grid.Column="2" Margin="12,4" VerticalAlignment="Center" Content="on" FontSize="12.5"
-                                                  IsChecked="{Binding WriteSwitch, Mode=TwoWay}" Visibility="{Binding HasWriteSwitch, Converter={StaticResource BoolToVis}}"
-                                                  AutomationProperties.Name="{Binding Title, StringFormat=Write switch {0}}" ToolTip="Write switch: without it the write tools are blocked for this project" />
 
-                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="12,4" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,4" VerticalAlignment="Center">
                                             <ContentPresenter Content="{Binding Right}" />
                                         </StackPanel>
 
-                                        <StackPanel Grid.Column="4" Margin="12,4" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="3" Margin="12,4" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Effective}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Text}"
                                                        Visibility="{Binding Effective, Converter={StaticResource NullToVis}}" />
                                             <TextBlock x:Name="hint" Text="{Binding Hint}" Style="{StaticResource Hint}" TextWrapping="Wrap" />

@@ -30,7 +30,7 @@ never printed.
 | `sonar-mcp instance test NAME` | Checks URL and token; shows version, edition, severity model, the number of projects the token can browse and per project whether the token may change the status (stored as Read/Write rights). |
 | `sonar-mcp instance list` | All instances with detected version and token state. |
 | `sonar-mcp instance hide NAME PROJECT` / `unhide` | Makes a project invisible to the AI (or visible again). |
-| `sonar-mcp instance write NAME PROJECT on\|off` | Turns the write switch of a project on or off. With the switch off, `sonar_comment` and `sonar_set_status` are blocked for the project; new projects start with the switch off. |
+| `sonar-mcp instance write NAME PROJECT allowed\|ask\|blocked` | Sets the mode of the groups Comments and Status for one project (same as on **Tools & permissions**). Writing is Blocked until switched on. |
 | `sonar-mcp instance remove NAME` | Removes the instance and its token. |
 
 Example:

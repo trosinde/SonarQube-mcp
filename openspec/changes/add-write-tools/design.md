@@ -2,7 +2,7 @@
 
 ## Context
 
-Phase 1 already prepared the frame: `ToolGroup.Comments` / `Status` with default Ask, `ToolDefinition.IsWrite`,
+Phase 1 already prepared the frame: `ToolGroup.Comments` / `Status` (default Ask in Phase 1, Blocked from this change on), `ToolDefinition.IsWrite`,
 `Instance.WriteEnabledProjects` with `AllowsWrite`, the evaluator's `WriteDisabled` block, `AuditRecord.IsWrite`
 and transitions in `SonarIssue`. The HTTP layer (`SonarHttp`) has only GET, and `ReadOnlyGuardTests` forbids any
 writing call in `src/`. Each AI client starts its own `sonar-mcp` process; the Manager talks to them over the
@@ -47,7 +47,8 @@ The transition name comes from `ServerCapabilities` (`accept` ≥ 10.4, else `wo
 
 **Permissions per project in a write.** `AuthorizeAsync` stays the single gate. For write tools it runs when the
 write is executed (a dry run of a write tool is a read and is not asked, but still refused when the tool is
-Blocked for all its projects). The effective rights (`Instance.ProjectRights`) join the evaluator: Read `no`
+Blocked for all its projects). Comments and Status default to Blocked, so writing needs an explicit Allowed or
+Ask on a group, instance or project – the same three modes as every other tool, no separate switch. The effective rights (`Instance.ProjectRights`) join the evaluator: Read `no`
 blocks everything, Write `no` blocks group Status only.
 
 **Approval request.** `ApprovalRequest` gets optional `Write` details: `Action`, `PreviewId`, `PreviewAt`,
@@ -56,7 +57,7 @@ window (P2-3); the title follows `approval-flow`. Phase 1 requests stay as they 
 
 **Rights check.** `ConnectionTester` adds one `issues/search?componentKeys=<p>&ps=1&additionalFields=transitions`
 per project (4 in parallel) and stores `ProjectRights { Read, Write, CheckedAt }` per project in `instances.json`.
-Projects seen for the first time stay with the write switch off.
+New projects inherit the mode of their instance or group, so writing stays Blocked until it is switched on.
 
 **Jobs and Undo.** `Writes/JobStore` writes `jobs\<jobId>.json` (atomic, mutex like the other files): keys,
 result, status before, action, preview ID, client – no comment text. Undo in the Manager reads the job, makes its

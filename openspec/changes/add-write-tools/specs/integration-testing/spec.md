@@ -14,7 +14,7 @@ The repository SHALL contain a simulator of the SonarQube Web API (`tests/SonarS
 ## ADDED Requirements
 
 ### Requirement: End-to-end write tests
-The end-to-end tests SHALL cover over stdio: dry run and execute with `previewId` in modes Allowed and Ask (with a fake Manager on the pipe), a single comment, an expired preview, the limit, a finding changed between dry run and execute, a Browse-only token, SonarQube 9.9 (`wontfix`) and the write switch off. `RealServerTests` SHALL write only to findings of the test project in the throw-away container.
+The end-to-end tests SHALL cover over stdio: dry run and execute with `previewId` in modes Allowed and Ask (with a fake Manager on the pipe), a single comment, an expired preview, the limit, a finding changed between dry run and execute, a Browse-only token, SonarQube 9.9 (`wontfix`) and a project where writing is Blocked. `RealServerTests` SHALL write only to findings of the test project in the throw-away container.
 
 #### Scenario: Nothing written before execute
 - **WHEN** an end-to-end test makes a dry run

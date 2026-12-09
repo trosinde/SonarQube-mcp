@@ -11,7 +11,7 @@ public sealed class SimulatorWriteTests
 {
     private const string Rule = "java:S2077";
 
-    private static async Task<(Simulator Sim, McpProcess Mcp)> StartAsync(string token = SimulatorOptions.AdminToken, string? mode = "Allowed",
+    private static async Task<(Simulator Sim, McpProcess Mcp)> StartAsync(string token = SimulatorOptions.AdminToken, string mode = "Allowed",
         bool connectionTest = true, JsonObject? settings = null, params string[] writable)
     {
         var sim = await Simulator.StartAsync(ct: TestContext.Current.CancellationToken);
@@ -28,16 +28,11 @@ public sealed class SimulatorWriteTests
             Assert.True(exit == 0, error);
         }
 
+        // Writing is Blocked by default; switched on per project like in the Manager.
         foreach (var project in writable.Length > 0 ? writable : ["SHOP"])
         {
-            var (exit, _, error) = await mcp.RunCliAsync(["instance", "write", "SIM", project, "on"]);
+            var (exit, _, error) = await mcp.RunCliAsync(["instance", "write", "SIM", project, mode.ToLowerInvariant()]);
             Assert.True(exit == 0, error);
-        }
-
-        if (mode is not null)
-        {
-            File.WriteAllText(Path.Combine(mcp.DataRoot, "permissions.json"),
-                new JsonObject { ["groups"] = new JsonObject { ["Comments"] = mode, ["Status"] = mode } }.ToJsonString());
         }
 
         await mcp.StartAsync();
@@ -115,7 +110,7 @@ public sealed class SimulatorWriteTests
     }
 
     [Fact]
-    public async Task Limit_switch_and_approval_guard_the_write()
+    public async Task Limit_default_block_and_approval_guard_the_write()
     {
         var (sim, mcp) = await StartAsync(mode: "Ask", settings: new JsonObject { ["MaxWriteFindings"] = 2 });
         await using var _ = sim;
@@ -125,9 +120,9 @@ public sealed class SimulatorWriteTests
         Assert.True(tooMany.IsError);
         Assert.Equal("3 findings match – more than the limit of 2 per job. Narrow the filter (projects, severity, branch).", tooMany.Text);
 
-        var switchOff = await mcp.CallAsync("sonar_set_status", Args(("findingKey", "BX1"), ("action", "accept"), ("comment", "x")));
-        Assert.True(switchOff.IsError);
-        Assert.Equal("Blocked for OPS (write switch off).", switchOff.Text);
+        var notSwitchedOn = await mcp.CallAsync("sonar_set_status", Args(("findingKey", "BX1"), ("action", "accept"), ("comment", "x")));
+        Assert.True(notSwitchedOn.IsError);
+        Assert.Equal("Blocked for OPS (writing not switched on).", notSwitchedOn.Text);
 
         var noManager = await mcp.CallAsync("sonar_set_status", Args(("findingKey", "AX1"), ("action", "accept"), ("comment", "x")));
         Assert.True(noManager.IsError);

@@ -13,20 +13,14 @@ public sealed class WriteToolTests
     private const string Rule = "java:S2077";
 
     private static Harness Create(FakeSonar? sonar = null, ApprovalOutcome approval = ApprovalOutcome.Approved, ServerSettings? settings = null, TimeProvider? time = null,
-        PermissionMode? status = null, PermissionMode? comments = null, params string[] writable)
+        PermissionMode? status = null, PermissionMode? comments = null)
     {
-        var h = new Harness(sonar, settings, new FakeManager(approval), i => i.WriteEnabledProjects = writable.Length > 0 ? [.. writable] : ["SHOP", "OPS"], time: time);
+        // Writing is Blocked by default; the tests switch it on for every project (Ask unless given).
+        var h = new Harness(sonar, settings, new FakeManager(approval), time: time);
         h.Permissions.Update(s =>
         {
-            if (status is { } st)
-            {
-                s.Groups[ToolGroup.Status] = st;
-            }
-
-            if (comments is { } c)
-            {
-                s.Groups[ToolGroup.Comments] = c;
-            }
+            s.Groups[ToolGroup.Status] = status ?? PermissionMode.Ask;
+            s.Groups[ToolGroup.Comments] = comments ?? PermissionMode.Ask;
         });
         return h;
     }
@@ -257,23 +251,28 @@ public sealed class WriteToolTests
     }
 
     [Fact]
-    public async Task Write_switch_off_blocks_the_project()
+    public async Task Writing_blocked_for_one_project_refuses_it()
     {
-        using var h = Create(status: PermissionMode.Allowed, writable: "OPS");
+        using var h = Create(status: PermissionMode.Allowed);
+        h.Permissions.Update(s => s.ForProject(PermissionSettings.ProjectKey(h.Instance.Id, "SHOP")).Groups[ToolGroup.Status] = PermissionMode.Blocked);
         var error = await h.Error("sonar_set_status", new { findingKey = "AX1", action = "accept", comment = "ok" });
-        Assert.Equal("Blocked for SHOP (write switch off).", error);
+        Assert.Equal("Blocked for SHOP.", error);
         Assert.True(OnlyReads(h.Sonar));
     }
 
     [Fact]
-    public async Task Write_tools_are_offered_only_with_a_write_switch_on()
+    public async Task Write_tools_are_blocked_by_default_and_offered_once_switched_on()
     {
         using var off = new Harness();
         Assert.DoesNotContain(off.Executor.VisibleTools(), t => t.Name == "sonar_comment");
-        Assert.StartsWith("Blocked: no project of PROD has the write switch on", await off.Error("sonar_comment", new { findingKey = "AX1", text = "x" }));
+        Assert.DoesNotContain(off.Executor.VisibleTools(), t => t.Name == "sonar_set_status");
+        Assert.StartsWith("Tool blocked. Writing is off until the user sets Comments or Status to Allowed or Ask", await off.Error("sonar_comment", new { findingKey = "AX1", text = "x" }));
 
-        using var on = Create();
-        Assert.Contains(on.Executor.VisibleTools(), t => t.Name == "sonar_set_status");
+        // Switched on for one project only: offered, and refused for the others.
+        using var one = new Harness();
+        one.Permissions.Update(s => s.ForProject(PermissionSettings.ProjectKey(one.Instance.Id, "OPS")).Groups[ToolGroup.Status] = PermissionMode.Allowed);
+        Assert.Contains(one.Executor.VisibleTools(), t => t.Name == "sonar_set_status");
+        Assert.Equal("Blocked for SHOP (writing not switched on).", await one.Error("sonar_set_status", new { findingKey = "AX1", action = "accept", comment = "ok" }));
     }
 
     [Fact]

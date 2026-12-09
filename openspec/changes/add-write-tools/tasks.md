@@ -10,7 +10,7 @@
 
 - [x] 2.1 Add `ServerSettings.MaxWriteFindings` (1000) and `PreviewMinutes` (15) with defaults when missing; verify a round trip in `InstanceStoreTests`
 - [x] 2.2 Add `Instance.ProjectRights` (Read/Write yes/no/n/a/? with `CheckedAt`) and the rights check in `ConnectionTester` (`ps=1`, `additionalFields=transitions`, 4 in parallel); verify with `FakeSonar` cases for each value
-- [x] 2.3 Feed rights into `PermissionEvaluator` (Read no blocks all, Write no blocks Status only, write switch off blocks both write groups); verify in `PermissionTests`
+- [x] 2.3 Feed rights into `PermissionEvaluator` (Read no blocks all, Write no blocks Status only, write groups default to Blocked); verify in `PermissionTests`
 - [x] 2.4 Add `sonar-mcp instance write NAME PROJECT on|off`; verify in `InstanceCommandTests` and document it in `docs/manual/instances.md`
 
 ## 3. Previews, jobs and write tools
@@ -30,7 +30,7 @@
 ## 5. Manager
 
 - [x] 5.1 Show write details in the approval view model (action, count on the Allow button, first findings, comment, changed-since note); verify in `ManagerTests`
-- [x] 5.2 Add write switch and rights columns to the permissions tree and `MaxWriteFindings` to the page; verify in `ManagerTests` (switch persists, `?` before a check)
+- [x] 5.2 Add rights and effective columns for the write groups to the permissions tree and `MaxWriteFindings` to the page; verify in `ManagerTests` (write groups editable per project, `?` before a check)
 - [x] 5.3 Show jobs in the log with done/skipped/failed and Undo (own dry run, confirmation, reopen via `SonarWriter`, `UndoneBy`); verify in `ManagerTests` with `FakeSonar`
 - [x] 5.4 Build the WPF views per the Phase 2 UI proposal (approval window, permissions page, log); verify `dotnet build SonarMcp.sln` on Windows and new screenshots via `tools/Screenshots`
 - [x] 5.5 Update `docs/manual/manager.md` and the README for writing and Undo; verify the screenshots referenced exist

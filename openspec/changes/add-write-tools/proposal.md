@@ -20,8 +20,9 @@ written before the user has seen exactly what will change.
   the dry run), comment prefix «[AI-assisted review]», transition names checked against the instance
   (`accept` from 10.4, `wontfix` before), `bulk_change` in packages of at most 500, result per finding
   (done, skipped, failed) and a job ID.
-- Write switch per project (default off) and effective rights per project (Read = Browse, Write = Administer
-  Issues) checked by the connection test; both restrict the write tools.
+- Groups Comments and Status default to Blocked: writing is switched on actively per group, instance or
+  project with Allowed or Ask, like every other tool. Effective rights per project (Read = Browse, Write =
+  Administer Issues) are checked by the connection test and restrict the write tools.
 - Approval window for writes shows action, count, projects, rule, preview state, the comment text and the
   first 10 findings; the Allow button names action and count.
 - Log: dry runs, jobs and their results; job details per finding; "Undo" of a status job (reopen) from the
@@ -36,7 +37,7 @@ written before the user has seen exactly what will change.
 ### New Capabilities
 - `finding-write`: the write tools, dry run and preview, execution, limits, overwrite protection, transitions,
   results and job records.
-- `write-rights`: write switch per project, effective Read/Write rights from the connection test and how they
+- `write-rights`: effective Read/Write rights from the connection test and how they
   restrict the write tools, shown on "Tools & permissions".
 
 ### Modified Capabilities
@@ -52,7 +53,7 @@ written before the user has seen exactly what will change.
 - Core: new `Tools/WriteTools.cs`, `Sonar/SonarWriter.cs` (the only POST code), `Writes/` (previews, jobs),
   `ApprovalRequest` and `AuditRecord` fields, `ConnectionTester` rights check, `Instance.ProjectRights`,
   `ServerSettings.MaxWriteFindings` and `PreviewMinutes`.
-- Manager.Core / Manager: approval view model and window, permissions tree with write switch and rights,
+- Manager.Core / Manager: approval view model and window, permissions tree with rights and effective result,
   log with jobs, job details and Undo.
 - Tests: unit and contract tests, simulator POST endpoints, end-to-end write tests; `RealServerTests` write
   only against the throw-away container project.

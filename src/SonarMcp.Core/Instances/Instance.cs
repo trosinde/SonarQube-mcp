@@ -31,9 +31,6 @@ public sealed class Instance
     /// <summary>Projects marked not visible: every call for them is refused with "no access".</summary>
     public List<string> HiddenProjects { get; set; } = [];
 
-    /// <summary>Projects whose write switch is on (Phase 2). New projects start with the switch off.</summary>
-    public List<string> WriteEnabledProjects { get; set; } = [];
-
     /// <summary>Read and Write per project as found by the last connection test (project key → rights).</summary>
     public Dictionary<string, ProjectRights> ProjectRights { get; set; } = [];
 
@@ -45,21 +42,9 @@ public sealed class Instance
 
     public bool IsHidden(string projectKey) => HiddenProjects.Contains(projectKey, StringComparer.OrdinalIgnoreCase);
 
-    public bool AllowsWrite(string projectKey) => WriteEnabledProjects.Contains(projectKey, StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Rights of a project; "?" for both when it was not checked yet.</summary>
     public ProjectRights RightsFor(string projectKey) =>
         ProjectRights.FirstOrDefault(kv => kv.Key.Equals(projectKey, StringComparison.OrdinalIgnoreCase)).Value ?? Instances.ProjectRights.Unknown;
-
-    /// <summary>Turns the write switch of a project on or off.</summary>
-    public void SetWrite(string projectKey, bool on)
-    {
-        WriteEnabledProjects.RemoveAll(p => p.Equals(projectKey, StringComparison.OrdinalIgnoreCase));
-        if (on)
-        {
-            WriteEnabledProjects.Add(projectKey);
-        }
-    }
 
     public Instance Clone() => new()
     {
@@ -72,7 +57,6 @@ public sealed class Instance
         ReminderDays = ReminderDays,
         Detected = Detected,
         HiddenProjects = [.. HiddenProjects],
-        WriteEnabledProjects = [.. WriteEnabledProjects],
         ProjectRights = new(ProjectRights),
         LastAuthFailure = LastAuthFailure,
     };

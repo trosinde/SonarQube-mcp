@@ -247,9 +247,9 @@ internal static class WriteTools
     private static IEnumerable<string> RefusalNotes(IReadOnlyList<(string Project, string Reason)> refused) =>
         CollapseNotes(refused.Select(r => $"{r.Project}: {r.Reason}").ToList());
 
-    /// <summary>Keeps answers short when many projects are blocked (most have the write switch off).</summary>
+    /// <summary>Keeps answers short when many projects are blocked (writing is Blocked for most).</summary>
     private static IEnumerable<string> CollapseNotes(IReadOnlyList<string> notes) =>
-        notes.Count <= 5 ? notes : [.. notes.Take(5), $"… {notes.Count - 5} more projects left out (blocked or write switch off)."];
+        notes.Count <= 5 ? notes : [.. notes.Take(5), $"… {notes.Count - 5} more projects left out (blocked)."];
 
     private static string DryRunAnswer(ToolInvocation inv, string tool, WritePreview p, List<string> notes)
     {

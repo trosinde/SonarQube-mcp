@@ -89,8 +89,8 @@ The server detects version and edition by itself. Severities are returned as you
 
 ## Safety
 
-- Read only unless you switch writing on: writing is off for every project until you tick its **Write**
-  switch in the Manager. The groups **Comments** and **Status** start in mode **Ask**; a bulk write is
+- Read only unless you switch writing on: the groups **Comments** and **Status** start as **Blocked**;
+  set them to **Allowed** or **Ask** per group, instance or project in the Manager. A bulk write is
   shown as a preview first and asked once, findings changed since the preview are skipped, a job holds
   at most 1000 findings and a status job can be undone. Everything else uses GET endpoints only.
 - The token is never shown to the AI, never written to logs or client configurations.

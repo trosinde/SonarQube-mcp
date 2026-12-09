@@ -36,7 +36,7 @@ catch (ConfigurationException ex)
 if (args.FirstOrDefault() == "instance")
 {
     Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-    return await InstanceCommand.RunAsync(args, store, settings, Console.In, Console.Out, Console.Error);
+    return await InstanceCommand.RunAsync(args, store, settings, Console.In, Console.Out, Console.Error, permissions: new SonarMcp.Core.Permissions.PermissionStore(paths));
 }
 
 if (!args.Contains("--stdio"))

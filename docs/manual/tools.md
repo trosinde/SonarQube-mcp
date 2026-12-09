@@ -76,8 +76,8 @@ One finding in detail: more code (`contextLines`, default 10, max 50), comments,
 
 ## sonar_comment and sonar_set_status (writing)
 
-These two tools change SonarQube. They work only for projects whose **write switch** is on (see
-[permissions](permissions.md#writing)); by default every write needs your approval.
+These two tools change SonarQube. They are **Blocked** until you switch writing on for a group,
+instance or project with **Allowed** or **Ask** (see [permissions](permissions.md#writing)).
 
 | Tool | Does | Required |
 |---|---|---|

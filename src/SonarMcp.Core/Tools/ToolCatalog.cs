@@ -85,12 +85,6 @@ public static class ToolListing
     /// </summary>
     public static bool BlockedEverywhere(ToolDefinition tool, Instance instance, PermissionSettings settings)
     {
-        // Write tools need at least one project with the write switch on.
-        if (tool.IsWrite && instance.WriteEnabledProjects.Count == 0)
-        {
-            return true;
-        }
-
         if (PermissionEvaluator.Evaluate(tool, instance, null, settings).Mode != PermissionMode.Blocked)
         {
             return false;

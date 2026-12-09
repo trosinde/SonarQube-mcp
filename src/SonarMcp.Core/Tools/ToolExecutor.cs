@@ -154,10 +154,8 @@ public sealed class ToolExecutor
 
                 if (ToolListing.BlockedEverywhere(tool, instance, settings))
                 {
-                    var decision = PermissionEvaluator.Evaluate(tool, instance, null, settings);
-                    var reason = decision.Mode == PermissionMode.Blocked
-                        ? decision.Reason + "."
-                        : $"Blocked: no project of {instance.Name} has the write switch on – the user can turn it on under “Tools & permissions” in SonarQube MCP Manager.";
+                    var reason = PermissionEvaluator.Evaluate(tool, instance, null, settings).Reason + "."
+                        + (tool.IsWrite ? " Writing is off until the user sets Comments or Status to Allowed or Ask under “Tools & permissions” in SonarQube MCP Manager." : "");
                     return Finish(reason, true, AuditOutcome.Blocked, "blocked");
                 }
 

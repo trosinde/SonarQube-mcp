@@ -41,7 +41,7 @@ public sealed class WriteRightsTests
     [Fact]
     public void Untested_project_shows_unknown_and_restricts_nothing()
     {
-        var i = new Instance { Name = "PROD", Url = Fake.Url, WriteEnabledProjects = ["NEW"] };
+        var i = new Instance { Name = "PROD", Url = Fake.Url };
         Assert.Equal(ProjectRights.Unknown, i.RightsFor("NEW"));
         var s = new PermissionSettings();
         s.Groups[ToolGroup.Status] = PermissionMode.Allowed;
@@ -49,25 +49,24 @@ public sealed class WriteRightsTests
     }
 
     [Fact]
-    public void Switch_off_blocks_both_write_groups_whatever_the_mode()
+    public void Write_groups_are_blocked_until_switched_on_per_project()
     {
         var i = new Instance { Name = "PROD", Url = Fake.Url };
         var s = new PermissionSettings();
-        s.Groups[ToolGroup.Status] = PermissionMode.Allowed;
-        s.Groups[ToolGroup.Comments] = PermissionMode.Allowed;
-
-        var status = PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Status), i, "SHOP", s);
-        Assert.Equal(PermissionMode.Blocked, status.Mode);
-        Assert.Equal("Blocked for SHOP (write switch off)", status.Reason);
-        Assert.Equal(PermissionBlockKind.WriteDisabled, status.Kind);
+        Assert.Equal(PermissionMode.Blocked, PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Status), i, "SHOP", s).Mode);
         Assert.Equal(PermissionMode.Blocked, PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Comments), i, "SHOP", s).Mode);
         Assert.Equal(PermissionMode.Allowed, PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Findings), i, "SHOP", s).Mode);
+
+        s.ForProject(PermissionSettings.ProjectKey(i.Id, "SHOP")).Groups[ToolGroup.Status] = PermissionMode.Ask;
+        Assert.Equal(PermissionMode.Ask, PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Status), i, "SHOP", s).Mode);
+        Assert.Equal(PermissionMode.Blocked, PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Status), i, "OPS", s).Mode);
+        Assert.Equal(PermissionMode.Blocked, PermissionEvaluator.Evaluate(Synthetic(ToolGroup.Comments), i, "SHOP", s).Mode);
     }
 
     [Fact]
     public void Write_no_blocks_status_but_not_comments()
     {
-        var i = new Instance { Name = "PROD", Url = Fake.Url, WriteEnabledProjects = ["OPS"] };
+        var i = new Instance { Name = "PROD", Url = Fake.Url };
         i.ProjectRights["OPS"] = new ProjectRights("yes", "no", Now);
         var s = new PermissionSettings();
         s.Groups[ToolGroup.Comments] = PermissionMode.Allowed;
@@ -105,7 +104,7 @@ public sealed class WriteRightsTests
     }
 
     [Fact]
-    public void Rights_and_switch_persist_in_instances_json()
+    public void Rights_persist_in_instances_json()
     {
         using var dir = new TempDir();
         var store = new InstanceStore(dir.AppPaths, new FakeProtector());
@@ -113,12 +112,10 @@ public sealed class WriteRightsTests
         store.Save(i, null);
         store.Update(i.Id, x =>
         {
-            x.SetWrite("SHOP", true);
             x.ProjectRights["SHOP"] = new ProjectRights("yes", "yes", Now);
         });
 
         var loaded = new InstanceStore(dir.AppPaths, new FakeProtector()).Find("PROD")!;
-        Assert.True(loaded.AllowsWrite("shop"));
         Assert.Equal(new ProjectRights("yes", "yes", Now), loaded.RightsFor("SHOP"));
     }
 }

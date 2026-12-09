@@ -460,7 +460,7 @@ public class PermissionsViewModelTests
     }
 
     [Fact]
-    public async Task Write_rows_show_switch_right_and_effective_result()
+    public async Task Write_rows_show_mode_right_and_effective_result()
     {
         await using var m = new ManagerHarness(configure: i =>
         {
@@ -473,26 +473,28 @@ public class PermissionsViewModelTests
         var shop = vm.Find(ToolGroup.Status, null, "PROD", "SHOP")!;
         var ops = vm.Find(ToolGroup.Status, null, "PROD", "OPS")!;
         var legacy = vm.Find(ToolGroup.Status, null, "PROD", "LEGACY")!;
-        Assert.True(shop.HasWriteSwitch);
-        Assert.False(shop.WriteSwitch);
-        Assert.Equal("Blocked · switch off", shop.Effective);
+        Assert.Equal(PermissionMode.Blocked, shop.Mode);
+        Assert.Equal("Blocked", shop.Effective);
         Assert.Equal("write", shop.Right!.Text);
         Assert.Equal("read only", ops.Right!.Text);
         Assert.Equal("unknown", legacy.Right!.Text);
         Assert.Null(vm.Find(ToolGroup.Findings, null, "PROD", "SHOP")!.Effective);
 
-        shop.WriteSwitch = true;
-        ops.WriteSwitch = true;
+        shop.IsAsk = true;
+        ops.IsAllowed = true;
+        vm.Find(ToolGroup.Comments, null, "PROD", "OPS")!.IsAsk = true;
         Assert.True(vm.IsDirty);
         Assert.Equal("Ask", shop.Effective);
         Assert.Equal("Blocked · no right", ops.Effective);
         Assert.Equal("Ask", vm.Find(ToolGroup.Comments, null, "PROD", "OPS")!.Effective);
+        Assert.Equal("Blocked", vm.Find(ToolGroup.Comments, null, "PROD", "SHOP")!.Effective);
 
         vm.MaxWriteFindings = 250;
         Assert.True(vm.Save());
-        Assert.Equal(["OPS", "SHOP"], m.H.Store.Find("PROD")!.WriteEnabledProjects);
+        var saved = m.H.Permissions.Get().Projects[PermissionSettings.ProjectKey(m.H.Store.Find("PROD")!.Id, "SHOP")];
+        Assert.Equal(PermissionMode.Ask, saved.Groups[ToolGroup.Status]);
         Assert.Equal(250, ServerSettings.Load(m.H.Paths).MaxWriteFindings);
-        Assert.True(vm.Find(ToolGroup.Comments, null, "PROD", "SHOP")!.WriteSwitch);
+        Assert.Equal("Ask", vm.Find(ToolGroup.Status, null, "PROD", "SHOP")!.Effective);
     }
 
     [Fact]

@@ -37,12 +37,13 @@ The instance ID is in `instances.json`. The server picks up changes without rest
 
 ## Writing
 
-Writing needs three things per project:
+Writing is off until you switch it on. The groups `Comments` and `Status` start as **Blocked**; set them to
+**Allowed** (write without asking) or **Ask** (approval window for every write) on the group, an instance or a
+single project – on **Tools & permissions** or with `sonar-mcp instance write NAME PROJECT allowed|ask|blocked`.
+While both groups are Blocked everywhere, the write tools are not offered at all; a project that is not
+switched on answers “Blocked for SHOP (writing not switched on)”.
 
-1. **Write switch on** – set on **Tools & permissions** or with `sonar-mcp instance write NAME PROJECT on`.
-   Every project starts with the switch off; with no switch on, the write tools are not offered at all.
-2. **Mode** of the group `Comments` or `Status` not Blocked – default Ask.
-3. **Right of the token in SonarQube.** The connection test stores per project:
+In addition the token needs the **right in SonarQube**. The connection test stores per project:
 
 | Right | Meaning |
 |---|---|

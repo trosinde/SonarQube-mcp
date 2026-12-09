@@ -82,8 +82,7 @@ public sealed class Fixture : IAsyncDisposable
             ReminderDays = 14,
             Detected = new DetectedServer("10.8.0.100206", "enterprise", now.AddHours(-2)),
         };
-        // Phase 2: the write switch is on for SHOP; OPS may be read only.
-        prod.SetWrite("SHOP", true);
+        // Phase 2: SHOP may write; OPS is read only (see the permissions below).
         prod.ProjectRights["SHOP"] = new ProjectRights(RightValue.Yes, RightValue.Yes, now.AddHours(-2));
         prod.ProjectRights["OPS"] = new ProjectRights(RightValue.Yes, RightValue.No, now.AddHours(-2));
         store.Save(prod, Token);
@@ -101,6 +100,11 @@ public sealed class Fixture : IAsyncDisposable
         modes.Groups[ToolGroup.Findings] = PermissionMode.Ask;
         modes.ForInstance(prod.Id).Groups[ToolGroup.Findings] = PermissionMode.Allowed;
         modes.ForProject(PermissionSettings.ProjectKey(prod.Id, "OPS")).Tools["sonar_analyze_rule"] = PermissionMode.Ask;
+        // Writing switched on for SHOP (Ask) and OPS (Allowed, but the token may only comment there).
+        var shop = modes.ForProject(PermissionSettings.ProjectKey(prod.Id, "SHOP"));
+        shop.Groups[ToolGroup.Comments] = PermissionMode.Ask;
+        shop.Groups[ToolGroup.Status] = PermissionMode.Ask;
+        modes.ForProject(PermissionSettings.ProjectKey(prod.Id, "OPS")).Groups[ToolGroup.Status] = PermissionMode.Allowed;
         permissions.Save(modes);
 
         var audit = new AuditLog(paths);
