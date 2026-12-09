@@ -3,6 +3,11 @@
 An **instance** is one SonarQube server (for example `PROD` and `TEST`). One instance is the default;
 tools take an optional `instance` parameter for the others.
 
+The easiest way is the Manager: the setup wizard at the first start, later the page
+**Instances & tokens** ([Manager](manager.md)). The command line below does the same.
+
+![Instances and tokens](images/instances.png)
+
 ## Which token
 
 Create a **user token** in SonarQube under *My Account → Security*:

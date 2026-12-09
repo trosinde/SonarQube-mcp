@@ -26,6 +26,10 @@ category), cached for 5 minutes.
 {"instance":"PROD","severityModel":"mqr","total":{"Security":{"BLOCKER":3,"HIGH":1,"total":4},…},"projects":[…]}
 ```
 
+The Manager's page **Projects** shows the same matrix for one project:
+
+![Projects](images/projects.png)
+
 Extra parameter `branches`: `main` (default), `all` (matrix per branch, newest first) or a list of names.
 With the MQR model an issue with impacts in two categories counts in both rows.
 
