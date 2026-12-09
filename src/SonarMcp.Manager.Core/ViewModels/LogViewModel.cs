@@ -2,7 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using SonarMcp.Core.Audit;
 using SonarMcp.Core.Instances;
+using SonarMcp.Core.Sonar;
+using SonarMcp.Core.Writes;
 using SonarMcp.Manager.Core.Mvvm;
+using SonarMcp.Manager.Core.Services;
 
 namespace SonarMcp.Manager.Core.ViewModels;
 
@@ -11,6 +14,17 @@ public sealed record LogRow(AuditRecord Record, string Time, string Client, stri
     public string? RequestId => Record.RequestId;
 
     public bool IsPending => Record.Outcome == AuditOutcome.Pending;
+
+    public string? JobId => Record.JobId;
+}
+
+/// <summary>One finding of a job in the details: key, project, result and reason.</summary>
+public sealed record JobFindingRow(string Key, string Project, Pill Result, string Reason);
+
+/// <summary>Details of a selected write job: preview, approval, result per finding and Undo.</summary>
+public sealed record JobDetails(WriteJob Job, string Title, IReadOnlyList<ApprovalDetail> Details, IReadOnlyList<JobFindingRow> Findings, string? UndoText)
+{
+    public bool CanUndo => UndoText is not null;
 }
 
 /// <summary>Page "Log": every tool call of the last 30 days, metadata only.</summary>
@@ -19,6 +33,7 @@ public sealed class LogViewModel : ObservableObject
     public const string AllClients = "All clients";
     public const string AllInstances = "All instances";
     public const string AllResults = "All results";
+    public const string WriteJobs = "Write jobs and previews";
     public const string PrivacyNote = "Every tool call, kept 30 days. No tokens, no code, no comment texts.";
 
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
@@ -31,10 +46,15 @@ public sealed class LogViewModel : ObservableObject
     private string _resultFilter = AllResults;
     private string _summary = "";
     private LogRow? _selectedRow;
+    private JobDetails? _selectedJob;
+    private Dictionary<string, WriteJob> _jobs = [];
+    private readonly JobStore _jobStore;
 
     public LogViewModel(ManagerContext ctx)
     {
         _ctx = ctx;
+        _jobStore = new JobStore(ctx.Paths, ctx.Time);
+        UndoCommand = new AsyncCommand(UndoAsync, onError: ex => _ctx.Dialogs.Error("Undo", ex.Message));
         ExportCommand = new RelayCommand(Export);
         OpenFolderCommand = new RelayCommand(() => _ctx.Dialogs.OpenFolder(_ctx.Paths.LogsDirectory));
         ClearCacheCommand = new AsyncCommand(ClearCacheAsync, onError: ex => _ctx.Dialogs.Error("Clear cache", ex.Message));
@@ -43,7 +63,7 @@ public sealed class LogViewModel : ObservableObject
 
     public static IReadOnlyList<string> Periods { get; } = ["Today", "7 days", "30 days"];
 
-    public static IReadOnlyList<string> ResultFilters { get; } = [AllResults, "Errors", "Denied / blocked", "Waiting"];
+    public static IReadOnlyList<string> ResultFilters { get; } = [AllResults, "Errors", "Denied / blocked", "Waiting", WriteJobs];
 
     public ObservableCollection<string> ClientFilters { get; } = [AllClients];
 
@@ -56,6 +76,14 @@ public sealed class LogViewModel : ObservableObject
     public RelayCommand OpenFolderCommand { get; }
 
     public AsyncCommand ClearCacheCommand { get; }
+
+    /// <summary>"Undo – reopen 17" for the selected status job.</summary>
+    public AsyncCommand UndoCommand { get; }
+
+    /// <summary>Details of the selected write job; null for other rows.</summary>
+    public JobDetails? SelectedJob { get => _selectedJob; private set { if (Set(ref _selectedJob, value)) { OnPropertyChanged(nameof(HasSelectedJob)); } } }
+
+    public bool HasSelectedJob => SelectedJob is not null;
 
     public string PrivacyText => PrivacyNote;
 
@@ -76,8 +104,13 @@ public sealed class LogViewModel : ObservableObject
         get => _selectedRow;
         set
         {
-            if (Set(ref _selectedRow, value) && value is { IsPending: true, RequestId: { } id }
-                && _ctx.Host.PendingApprovals.Any(p => p.RequestId == id))
+            if (!Set(ref _selectedRow, value))
+            {
+                return;
+            }
+
+            SelectedJob = value?.JobId is { } jobId && _jobs.TryGetValue(jobId, out var job) ? Details(job, _all) : null;
+            if (value is { IsPending: true, RequestId: { } id } && _ctx.Host.PendingApprovals.Any(p => p.RequestId == id))
             {
                 _ctx.Navigate("approval", id);
             }
@@ -106,6 +139,7 @@ public sealed class LogViewModel : ObservableObject
     {
         var now = _ctx.Time.GetUtcNow();
         _all = Collapse(_ctx.Audit.Read(now.AddDays(-30), now.AddMinutes(1)));
+        _jobs = _jobStore.List().ToDictionary(j => j.JobId, StringComparer.Ordinal);
         AddMissing(ClientFilters, _all.Select(r => r.Client));
         AddMissing(InstanceFilters, _ctx.SafeInstances().Select(i => i.Name).Concat(_all.Select(r => r.Instance).OfType<string>()));
         Apply();
@@ -151,6 +185,7 @@ public sealed class LogViewModel : ObservableObject
             "Errors" => r.Outcome == AuditOutcome.Error,
             "Denied / blocked" => r.Outcome is AuditOutcome.Denied or AuditOutcome.Blocked,
             "Waiting" => r.Outcome == AuditOutcome.Pending,
+            WriteJobs => r.Step is not null,
             _ => true,
         };
     }
@@ -161,7 +196,18 @@ public sealed class LogViewModel : ObservableObject
         Rows.Clear();
         foreach (var r in rows)
         {
-            Rows.Add(ToRow(r, _ctx.Today));
+            var row = ToRow(r, _ctx.Today);
+            if (r.JobId is { } id && _jobs.TryGetValue(id, out var job) && job.UndoneBy is not null)
+            {
+                row = row with { Result = row.Result with { Text = row.Result.Text + " · undone" } };
+            }
+
+            Rows.Add(row);
+        }
+
+        if (SelectedJob is { } selected)
+        {
+            SelectedJob = _jobs.TryGetValue(selected.Job.JobId, out var fresh) ? Details(fresh, _all) : null;
         }
 
         var done = rows.Where(r => r.Outcome is AuditOutcome.Ok or AuditOutcome.Error).ToList();
@@ -189,6 +235,85 @@ public sealed class LogViewModel : ObservableObject
         var scope = string.Join(" · ", new[] { r.Instance, r.Project }.Where(s => !string.IsNullOrEmpty(s)));
         var findings = r.Findings is { } f ? f.ToString("#,0", Culture).Replace(",", " ", StringComparison.Ordinal) : "–";
         return new LogRow(r, time, r.Client, r.Tool, scope.Length == 0 ? "–" : scope, findings, duration, new Pill(result, level));
+    }
+
+    /// <summary>Job details: title, preview, approval, result per finding (with reasons) and the Undo text.</summary>
+    public static JobDetails Details(WriteJob job, IEnumerable<AuditRecord> records)
+    {
+        var where = job.Projects.Count == 0 ? job.Instance : string.Join(", ", job.Projects);
+        var title = (WriteActions.Parse(job.Action) ?? WriteAction.Comment).Phrase(job.Findings.Count, where) + " · job " + job.JobId;
+        var dryRun = job.PreviewId is null ? null : records.FirstOrDefault(r => r.PreviewId == job.PreviewId && r.Step == WriteStep.DryRun);
+        var execute = records.FirstOrDefault(r => r.JobId == job.JobId);
+        var time = job.Time.ToLocalTime().ToString("dd.MM. HH:mm:ss", Culture);
+        var details = new List<ApprovalDetail>
+        {
+            new("Job", $"{job.JobId} · {job.Step} · {time} · {job.Client}"),
+            new("Instance", job.Instance + (job.Branch is { } b ? " · branch " + b : "") + (job.PullRequest is { } pr ? " · PR " + pr : "")),
+        };
+        if (job.Rule is { } rule)
+        {
+            details.Add(new ApprovalDetail("Rule", rule));
+        }
+
+        details.Add(new ApprovalDetail("Preview", job.PreviewId is null ? "none (single finding)"
+            : job.PreviewId + (dryRun is null ? "" : " · dry run " + dryRun.Time.ToLocalTime().ToString("HH:mm:ss", Culture))));
+        if (job.Step == WriteStep.Execute)
+        {
+            details.Add(new ApprovalDetail("Approval", execute?.RequestId is null ? "not asked (Allow)" : "asked · allowed"));
+        }
+
+        details.Add(new ApprovalDetail("Result", $"{job.Done} done, {job.Skipped} skipped, {job.Failed} failed"));
+        if (job.UndoOf is { } of)
+        {
+            details.Add(new ApprovalDetail("Undo of", of));
+        }
+
+        if (job.UndoneBy is { } by)
+        {
+            details.Add(new ApprovalDetail("Undone", "by job " + by));
+        }
+
+        var findings = job.Findings
+            .OrderBy(f => f.Result == WriteResult.Done ? 1 : 0)
+            .ThenBy(f => f.Key, StringComparer.Ordinal)
+            .Select(f => new JobFindingRow(f.Key, f.Project, new Pill(f.Result, f.Result switch
+            {
+                WriteResult.Done => StatusLevel.Ok,
+                WriteResult.Skipped => StatusLevel.Warning,
+                _ => StatusLevel.Error,
+            }), f.Reason ?? ""))
+            .ToList();
+        var undo = job.CanUndo ? $"Undo – reopen {job.Done}" : null;
+        return new JobDetails(job, title, details, findings, undo);
+    }
+
+    /// <summary>Own dry run, confirmation naming the count, then reopen as a new job with step "undo".</summary>
+    private async Task UndoAsync()
+    {
+        if (SelectedJob is not { CanUndo: true } selected)
+        {
+            return;
+        }
+
+        var undo = new JobUndo(_ctx.Instances, _ctx.Projects, _jobStore, _ctx.Audit, _ctx.Time);
+        var plan = await undo.PlanAsync(selected.Job.JobId);
+        var n = plan.Targets.Count;
+        var changed = plan.Changed == 0 ? "" : $"\n{plan.Changed} finding(s) changed since the job and stay as they are.";
+        if (n == 0)
+        {
+            _ctx.Dialogs.Info("Undo", $"Nothing to undo: no finding of job {plan.Job.JobId} still has the status the job set.");
+            return;
+        }
+
+        if (!_ctx.Dialogs.Confirm("Undo", $"Reopen {(n == 1 ? "1 finding" : $"{n} findings")} of job {plan.Job.JobId} in {plan.Instance.Name}?{changed}\n"
+            + $"Each gets the comment «{JobUndo.Comment(plan.Job.JobId)}»."))
+        {
+            return;
+        }
+
+        var job = await undo.ExecuteAsync(plan);
+        Refresh();
+        _ctx.Dialogs.Info("Undo", $"Undo of job {plan.Job.JobId}: {job.Done} done, {job.Skipped} skipped, {job.Failed} failed (job {job.JobId}).");
     }
 
     private void Export()

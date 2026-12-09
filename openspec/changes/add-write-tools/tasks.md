@@ -31,7 +31,7 @@
 
 - [x] 5.1 Show write details in the approval view model (action, count on the Allow button, first findings, comment, changed-since note); verify in `ManagerTests`
 - [x] 5.2 Add write switch and rights columns to the permissions tree and `MaxWriteFindings` to the page; verify in `ManagerTests` (switch persists, `?` before a check)
-- [ ] 5.3 Show jobs in the log with done/skipped/failed and Undo (own dry run, confirmation, reopen via `SonarWriter`, `UndoneBy`); verify in `ManagerTests` with `FakeSonar`
+- [x] 5.3 Show jobs in the log with done/skipped/failed and Undo (own dry run, confirmation, reopen via `SonarWriter`, `UndoneBy`); verify in `ManagerTests` with `FakeSonar`
 - [ ] 5.4 Build the WPF views per the Phase 2 UI proposal (approval window, permissions page, log); verify `dotnet build SonarMcp.sln` on Windows and new screenshots via `tools/Screenshots`
 - [ ] 5.5 Update `docs/manual/manager.md` and the README for writing and Undo; verify the screenshots referenced exist
 
