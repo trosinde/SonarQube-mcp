@@ -171,6 +171,15 @@ public sealed class ClientSetupService(ManagerEnvironment env, TimeProvider? tim
             FileRules + $" Then open “MCP: List Servers” in VS Code and start “{ServerName}”.",
     };
 
+    /// <summary>Where the setup prompt goes: the client itself, or an assistant that can edit the file.</summary>
+    public static string PromptTarget(ClientKind kind) => kind switch
+    {
+        ClientKind.ClaudeCode => "Paste into Claude Code",
+        ClientKind.OpenCodeWsl => "Paste into OpenCode",
+        ClientKind.ClaudeDesktop => "Paste into Claude Code (Claude Desktop cannot edit its own config)",
+        _ => "Paste into Copilot Chat in agent mode",
+    };
+
     /// <summary>Example questions after setup ("Try it").</summary>
     public static IReadOnlyList<string> TryIt(string? instance, string? project) =>
     [

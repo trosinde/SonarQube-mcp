@@ -8,8 +8,11 @@ namespace SonarMcp.Manager.Core.ViewModels;
 
 public sealed record ClientAction(string Text, ICommand Command, bool IsPrimary = false);
 
-/// <summary>One client card on "MCP clients".</summary>
-public sealed class ClientCard(ClientKind kind, string name, string snippet, string? description) : ObservableObject
+/// <summary>
+/// One client card on "MCP clients": the setup prompt to paste into an AI assistant (as in the AzDO MCP
+/// Manager), the config snippet and the one-click actions.
+/// </summary>
+public sealed class ClientCard(ClientKind kind, string name, string snippet, string? description, string prompt = "", string promptTarget = "") : ObservableObject
 {
     private Pill _status = new("not set up", null);
     private string? _warning;
@@ -18,10 +21,14 @@ public sealed class ClientCard(ClientKind kind, string name, string snippet, str
 
     public string Name { get; } = name;
 
-    /// <summary>Command or JSON shown in the card (Claude Code, OpenCode); null for one-click clients.</summary>
+    /// <summary>Command or JSON for the client's config.</summary>
     public string Snippet { get; } = snippet;
 
-    public bool ShowSnippet => Description is null;
+    /// <summary>Prompt that makes the assistant set up the server itself; no token, no server URL.</summary>
+    public string Prompt { get; } = prompt;
+
+    /// <summary>"Paste into Claude Code", …</summary>
+    public string PromptTarget { get; } = promptTarget;
 
     public string? Description { get; } = description;
 
@@ -35,7 +42,7 @@ public sealed class ClientCard(ClientKind kind, string name, string snippet, str
 /// <summary>Page "MCP clients".</summary>
 public sealed class ClientsViewModel : ObservableObject
 {
-    public const string Intro = "Each client starts its own sonar-mcp.exe --stdio. Client configs hold only the program path – never a token.";
+    public const string Intro = "Copy a setup prompt and paste it into the AI client – it changes its own configuration. Each client starts its own sonar-mcp.exe --stdio; configs hold only the program path, never a token.";
 
     private readonly ManagerContext _ctx;
 
@@ -45,25 +52,28 @@ public sealed class ClientsViewModel : ObservableObject
         var setup = ctx.Clients;
         RelayCommand Copy(Func<string> text) => new(() => _ctx.Dialogs.CopyText(text()));
 
-        var claudeCode = new ClientCard(ClientKind.ClaudeCode, "Claude Code", setup.ClaudeCodeCommand, null);
-        claudeCode.Actions.Add(new("Copy command", Copy(() => setup.ClaudeCodeCommand), true));
+        ClientCard Card(ClientKind kind, string name, string? description) =>
+            new(kind, name, setup.Snippet(kind), description, setup.Prompt(kind), ClientSetupService.PromptTarget(kind));
+
+        var claudeCode = Card(ClientKind.ClaudeCode, "Claude Code", null);
+        claudeCode.Actions.Add(new("Copy prompt", Copy(() => setup.Prompt(ClientKind.ClaudeCode)), true));
+        claudeCode.Actions.Add(new("Copy command", Copy(() => setup.ClaudeCodeCommand)));
         claudeCode.Actions.Add(new("Run", new AsyncCommand(() => RunAsync(setup.AddToClaudeCodeAsync), onError: Fail)));
-        claudeCode.Actions.Add(new("Copy setup prompt", Copy(() => setup.Prompt(ClientKind.ClaudeCode))));
         claudeCode.Actions.Add(new("Remove", new AsyncCommand(() => RunAsync(setup.RemoveFromClaudeCodeAsync), onError: Fail)));
 
-        var openCode = new ClientCard(ClientKind.OpenCodeWsl, "OpenCode (WSL)", setup.Snippet(ClientKind.OpenCodeWsl), null);
-        openCode.Actions.Add(new("Copy", Copy(() => setup.Snippet(ClientKind.OpenCodeWsl)), true));
-        openCode.Actions.Add(new("Copy setup prompt", Copy(() => setup.Prompt(ClientKind.OpenCodeWsl))));
+        var openCode = Card(ClientKind.OpenCodeWsl, "OpenCode (WSL)", null);
+        openCode.Actions.Add(new("Copy prompt", Copy(() => setup.Prompt(ClientKind.OpenCodeWsl)), true));
+        openCode.Actions.Add(new("Copy JSON", Copy(() => setup.Snippet(ClientKind.OpenCodeWsl))));
 
-        var desktop = new ClientCard(ClientKind.ClaudeDesktop, "Claude Desktop", setup.Snippet(ClientKind.ClaudeDesktop),
-            "Adds the server to claude_desktop_config.json of this user. A backup is kept.");
-        desktop.Actions.Add(new("Write to config", new RelayCommand(() => Write(setup.WriteClaudeDesktop)), true));
+        var desktop = Card(ClientKind.ClaudeDesktop, "Claude Desktop", "Or “Write to config”: adds the server to claude_desktop_config.json of this user. A backup is kept.");
+        desktop.Actions.Add(new("Copy prompt", Copy(() => setup.Prompt(ClientKind.ClaudeDesktop)), true));
+        desktop.Actions.Add(new("Write to config", new RelayCommand(() => Write(setup.WriteClaudeDesktop))));
         desktop.Actions.Add(new("Copy JSON", Copy(() => setup.Snippet(ClientKind.ClaudeDesktop))));
         desktop.Actions.Add(new("Remove", new RelayCommand(() => Remove(ClientKind.ClaudeDesktop))));
 
-        var vscode = new ClientCard(ClientKind.VsCode, "VS Code / Copilot", setup.Snippet(ClientKind.VsCode),
-            "Adds the server to the user mcp.json of VS Code. A backup is kept.");
-        vscode.Actions.Add(new("Write to config", new RelayCommand(() => Write(setup.WriteVsCode)), true));
+        var vscode = Card(ClientKind.VsCode, "VS Code / Copilot", "Or “Write to config”: adds the server to the user mcp.json of VS Code. A backup is kept.");
+        vscode.Actions.Add(new("Copy prompt", Copy(() => setup.Prompt(ClientKind.VsCode)), true));
+        vscode.Actions.Add(new("Write to config", new RelayCommand(() => Write(setup.WriteVsCode))));
         vscode.Actions.Add(new("Copy JSON", Copy(() => setup.Snippet(ClientKind.VsCode))));
         vscode.Actions.Add(new("Remove", new RelayCommand(() => Remove(ClientKind.VsCode))));
 
