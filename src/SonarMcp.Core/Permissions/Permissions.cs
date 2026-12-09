@@ -88,6 +88,9 @@ public enum PermissionBlockKind
     Project,
     WriteDisabled,
     NotVisible,
+
+    /// <summary>The token lacks the right in SonarQube (connection test).</summary>
+    NoRight,
 }
 
 public static class PermissionEvaluator
@@ -179,9 +182,20 @@ public static class PermissionEvaluator
                 return new(PermissionMode.Blocked, $"no access – {projectKey} is marked not visible", PermissionBlockKind.NotVisible);
             }
 
+            var rights = instance.RightsFor(projectKey);
+            if (rights.Read == RightValue.No)
+            {
+                return new(PermissionMode.Blocked, $"no access – the token cannot browse {projectKey}", PermissionBlockKind.NoRight);
+            }
+
             if (tool.IsWrite && !instance.AllowsWrite(projectKey))
             {
                 return new(PermissionMode.Blocked, $"Blocked for {projectKey} (write switch off)", PermissionBlockKind.WriteDisabled);
+            }
+
+            if (tool.Group == ToolGroup.Status && rights.Write == RightValue.No)
+            {
+                return new(PermissionMode.Blocked, $"Blocked for {projectKey} (token may not change the status – Administer Issues missing)", PermissionBlockKind.NoRight);
             }
         }
 

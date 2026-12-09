@@ -17,6 +17,7 @@ internal static class InstanceCommand
                 sonar-mcp instance test <name>
                 sonar-mcp instance hide <name> <projectKey>
                 sonar-mcp instance unhide <name> <projectKey>
+                sonar-mcp instance write <name> <projectKey> on|off
                 sonar-mcp instance remove <name>
 
         add and set-token read the token from stdin (one line). Use a SonarQube user token
@@ -92,6 +93,9 @@ internal static class InstanceCommand
                     output.WriteLine($"Severity model: {caps.ModelName} – {string.Join(", ", caps.Severities)}");
                     output.WriteLine($"Accept transition: {caps.AcceptTransition} · Applications: {(caps.HasApplications ? "yes" : "no")} · Portfolios: {(caps.HasPortfolios ? "yes" : "no")}");
                     output.WriteLine($"Projects the token can browse: {result.Projects.Count}");
+                    var writable = result.Rights.Count(r => r.Value.Write == RightValue.Yes);
+                    var readOnly = result.Rights.Count(r => r.Value.Write == RightValue.No);
+                    output.WriteLine($"Rights: may change the status in {writable}, read only in {readOnly}, without open findings {result.Rights.Count - writable - readOnly}");
                     return 0;
                 }
 
@@ -108,6 +112,24 @@ internal static class InstanceCommand
                         }
                     });
                     output.WriteLine(verb == "hide" ? $"{key} is now not visible on {instance.Name}." : $"{key} is visible again on {instance.Name}.");
+                    return 0;
+                }
+
+                case "write" when positional.Count >= 3 && positional[2] is "on" or "off":
+                {
+                    var instance = Find(store, positional[0]);
+                    var key = positional[1];
+                    var on = positional[2] == "on";
+                    store.Update(instance.Id, i => i.SetWrite(key, on));
+                    var rights = instance.RightsFor(key);
+                    output.WriteLine(on
+                        ? $"Write switch of {key} on {instance.Name} is on – sonar_comment and sonar_set_status may change its findings (mode per “Tools & permissions”, default Ask)."
+                        : $"Write switch of {key} on {instance.Name} is off – write tools are blocked for it.");
+                    if (on && rights.Write == RightValue.No)
+                    {
+                        output.WriteLine($"Note: the token may not change the status in {key} (Administer Issues missing); only comments are possible.");
+                    }
+
                     return 0;
                 }
 

@@ -24,6 +24,9 @@ internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
 
     public List<IssueQuery> Queries { get; } = [];
 
+    /// <summary>Projects the token may not browse: searches naming them answer 403.</summary>
+    public HashSet<string> Forbidden { get; } = [];
+
     public List<(string Component, int From, int To)> SourceRequests { get; } = [];
 
     public int ProjectSearches { get; private set; }
@@ -120,6 +123,11 @@ internal sealed class FakeSonar(ServerCapabilities capabilities) : ISonarClient
         lock (Queries)
         {
             Queries.Add(q);
+        }
+
+        if (q.Projects.Any(Forbidden.Contains))
+        {
+            throw new SonarApiException(SonarErrorKind.Forbidden, "No permission (403)", 403);
         }
 
         // Like SonarQube (checked against 26.12): the file facet needs a project filter.

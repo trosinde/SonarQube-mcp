@@ -49,6 +49,16 @@ public sealed class InstanceCommandTests : IDisposable
         await Run(store, "", null, "unhide", "PROD", "shop");
         Assert.Empty(store.Find("PROD")!.HiddenProjects);
 
+        (code, output, _) = await Run(store, "", null, "write", "PROD", "SHOP", "on");
+        Assert.Equal(0, code);
+        Assert.Contains("Write switch of SHOP on PROD is on", output);
+        Assert.True(store.Find("PROD")!.AllowsWrite("SHOP"));
+        (code, _, _) = await Run(store, "", null, "write", "PROD", "shop", "off");
+        Assert.Equal(0, code);
+        Assert.Empty(store.Find("PROD")!.WriteEnabledProjects);
+        (code, _, _) = await Run(store, "", null, "write", "PROD", "SHOP", "maybe");
+        Assert.Equal(2, code);
+
         (code, _, _) = await Run(store, "", null, "remove", "PROD");
         Assert.Equal(0, code);
         Assert.Empty(store.GetAll());

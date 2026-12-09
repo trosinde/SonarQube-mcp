@@ -27,9 +27,10 @@ never printed.
 |---|---|
 | `sonar-mcp instance add NAME URL [--default] [--allow-http] [--expires yyyy-mm-dd]` | Adds an instance and asks for its token. The first instance becomes the default. `http://` needs `--allow-http`. |
 | `sonar-mcp instance set-token NAME` | Replaces the token (after expiry or revocation). |
-| `sonar-mcp instance test NAME` | Checks URL and token; shows version, edition, severity model and the number of projects the token can browse. |
+| `sonar-mcp instance test NAME` | Checks URL and token; shows version, edition, severity model, the number of projects the token can browse and per project whether the token may change the status (stored as Read/Write rights). |
 | `sonar-mcp instance list` | All instances with detected version and token state. |
 | `sonar-mcp instance hide NAME PROJECT` / `unhide` | Makes a project invisible to the AI (or visible again). |
+| `sonar-mcp instance write NAME PROJECT on\|off` | Turns the write switch of a project on or off. With the switch off, `sonar_comment` and `sonar_set_status` are blocked for the project; new projects start with the switch off. |
 | `sonar-mcp instance remove NAME` | Removes the instance and its token. |
 
 Example:

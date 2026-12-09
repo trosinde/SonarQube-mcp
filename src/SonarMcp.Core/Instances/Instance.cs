@@ -34,6 +34,9 @@ public sealed class Instance
     /// <summary>Projects whose write switch is on (Phase 2). New projects start with the switch off.</summary>
     public List<string> WriteEnabledProjects { get; set; } = [];
 
+    /// <summary>Read and Write per project as found by the last connection test (project key → rights).</summary>
+    public Dictionary<string, ProjectRights> ProjectRights { get; set; } = [];
+
     /// <summary>Last 401 from SonarQube; cleared by the next successful call.</summary>
     public DateTimeOffset? LastAuthFailure { get; set; }
 
@@ -43,6 +46,20 @@ public sealed class Instance
     public bool IsHidden(string projectKey) => HiddenProjects.Contains(projectKey, StringComparer.OrdinalIgnoreCase);
 
     public bool AllowsWrite(string projectKey) => WriteEnabledProjects.Contains(projectKey, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Rights of a project; "?" for both when it was not checked yet.</summary>
+    public ProjectRights RightsFor(string projectKey) =>
+        ProjectRights.FirstOrDefault(kv => kv.Key.Equals(projectKey, StringComparison.OrdinalIgnoreCase)).Value ?? Instances.ProjectRights.Unknown;
+
+    /// <summary>Turns the write switch of a project on or off.</summary>
+    public void SetWrite(string projectKey, bool on)
+    {
+        WriteEnabledProjects.RemoveAll(p => p.Equals(projectKey, StringComparison.OrdinalIgnoreCase));
+        if (on)
+        {
+            WriteEnabledProjects.Add(projectKey);
+        }
+    }
 
     public Instance Clone() => new()
     {
@@ -56,8 +73,28 @@ public sealed class Instance
         Detected = Detected,
         HiddenProjects = [.. HiddenProjects],
         WriteEnabledProjects = [.. WriteEnabledProjects],
+        ProjectRights = new(ProjectRights),
         LastAuthFailure = LastAuthFailure,
     };
+}
+
+/// <summary>Values of a project right: yes, no, n/a (no open finding to check) or ? (not checked yet).</summary>
+public static class RightValue
+{
+    public const string Yes = "yes";
+    public const string No = "no";
+    public const string NotApplicable = "n/a";
+    public const string Unknown = "?";
+}
+
+/// <summary>Effective rights of the token on one project, from the connection test (GET only).</summary>
+public sealed record ProjectRights(string Read, string Write, DateTimeOffset? CheckedAt)
+{
+    public static readonly ProjectRights Unknown = new(RightValue.Unknown, RightValue.Unknown, null);
+
+    /// <summary>Write from the transitions SonarQube offers on one open finding.</summary>
+    public static string WriteFromTransitions(IEnumerable<string> transitions) =>
+        transitions.Any(t => t is "accept" or "wontfix" or "falsepositive") ? RightValue.Yes : RightValue.No;
 }
 
 /// <summary>Version and edition of a SonarQube server as detected (api/server/version, api/navigation/global).</summary>

@@ -8,10 +8,10 @@
 
 ## 2. Settings, rights and permissions
 
-- [ ] 2.1 Add `ServerSettings.MaxWriteFindings` (1000) and `PreviewMinutes` (15) with defaults when missing; verify a round trip in `InstanceStoreTests`
-- [ ] 2.2 Add `Instance.ProjectRights` (Read/Write yes/no/n/a/? with `CheckedAt`) and the rights check in `ConnectionTester` (`ps=1`, `additionalFields=transitions`, 4 in parallel); verify with `FakeSonar` cases for each value
-- [ ] 2.3 Feed rights into `PermissionEvaluator` (Read no blocks all, Write no blocks Status only, write switch off blocks both write groups); verify in `PermissionTests`
-- [ ] 2.4 Add `sonar-mcp instance write NAME PROJECT on|off`; verify in `InstanceCommandTests` and document it in `docs/manual/instances.md`
+- [x] 2.1 Add `ServerSettings.MaxWriteFindings` (1000) and `PreviewMinutes` (15) with defaults when missing; verify a round trip in `InstanceStoreTests`
+- [x] 2.2 Add `Instance.ProjectRights` (Read/Write yes/no/n/a/? with `CheckedAt`) and the rights check in `ConnectionTester` (`ps=1`, `additionalFields=transitions`, 4 in parallel); verify with `FakeSonar` cases for each value
+- [x] 2.3 Feed rights into `PermissionEvaluator` (Read no blocks all, Write no blocks Status only, write switch off blocks both write groups); verify in `PermissionTests`
+- [x] 2.4 Add `sonar-mcp instance write NAME PROJECT on|off`; verify in `InstanceCommandTests` and document it in `docs/manual/instances.md`
 
 ## 3. Previews, jobs and write tools
 

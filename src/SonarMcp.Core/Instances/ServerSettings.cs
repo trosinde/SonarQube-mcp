@@ -24,6 +24,12 @@ public sealed record ServerSettings
     /// <summary>Rules listed by sonar_findings_by_rule (by severity, then count).</summary>
     public int MaxRules { get; init; } = 50;
 
+    /// <summary>Findings one write job may change (sonar_comment, sonar_set_status).</summary>
+    public int MaxWriteFindings { get; init; } = 1000;
+
+    /// <summary>Minutes a dry-run preview can be executed.</summary>
+    public int PreviewMinutes { get; init; } = 15;
+
     public static ServerSettings Load(AppPaths paths)
     {
         if (!File.Exists(paths.SettingsFile))
@@ -39,5 +45,12 @@ public sealed record ServerSettings
         {
             throw new ConfigurationException($"config.json is invalid: {ex.Message}", ex);
         }
+    }
+
+    /// <summary>Writes config.json (the Manager's "Max findings per job"); other values are kept.</summary>
+    public void Save(AppPaths paths)
+    {
+        Directory.CreateDirectory(paths.Root);
+        FileUtil.WriteAllTextAtomic(paths.SettingsFile, JsonSerializer.Serialize(this, Json.File));
     }
 }
