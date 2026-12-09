@@ -9,6 +9,15 @@ public enum SeverityModel
     Legacy,
 }
 
+/// <summary>What a write tool does to findings.</summary>
+public enum WriteAction
+{
+    Comment,
+    Accept,
+    FalsePositive,
+    Reopen,
+}
+
 /// <summary>The three fixed categories. Legacy types are mapped: Vulnerability → Security, Bug → Reliability, Code Smell → Maintainability.</summary>
 public enum Category
 {
@@ -39,6 +48,15 @@ public sealed record ServerCapabilities
 
     /// <summary>Name of the "accept" transition: accept from 10.4, wontfix before.</summary>
     public string AcceptTransition { get; init; } = "accept";
+
+    /// <summary>Transition that performs a write action; null for a plain comment.</summary>
+    public string? TransitionFor(WriteAction action) => action switch
+    {
+        WriteAction.Accept => AcceptTransition,
+        WriteAction.FalsePositive => "falsepositive",
+        WriteAction.Reopen => "reopen",
+        _ => null,
+    };
 
     /// <summary>Branch and pull request analysis (Developer Edition and up); Community has the main branch only.</summary>
     public bool HasBranches => Edition is "developer" or "enterprise" or "datacenter";

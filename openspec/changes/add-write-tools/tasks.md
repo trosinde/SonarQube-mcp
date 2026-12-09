@@ -2,9 +2,9 @@
 
 ## 1. Writer and write guard
 
-- [ ] 1.1 Add `Sonar/SonarWriter.cs` with `AddCommentAsync`, `DoTransitionAsync` and `BulkChangeAsync` (form posts, ≤ 500 keys, `sendNotifications=false`, no retry after a POST timeout); verify with new `SonarWriterTests` against a stub handler (request body, chunking, no second POST on timeout, errors through `SecretScrubber`)
-- [ ] 1.2 Turn `ReadOnlyGuardTests` into the write guard: writing words allowed only in `SonarWriter.cs`, `api/issues/set_` forbidden everywhere; verify the guard test passes and fails on a planted POST in another file
-- [ ] 1.3 Add the transition mapping to `ServerCapabilities` (accept ≥ 10.4, wontfix before, falsepositive, reopen); verify with cases in `CapabilityTests`
+- [x] 1.1 Add `Sonar/SonarWriter.cs` with `AddCommentAsync`, `DoTransitionAsync` and `BulkChangeAsync` (form posts, ≤ 500 keys, `sendNotifications=false`, no retry after a POST timeout); verify with new `SonarWriterTests` against a stub handler (request body, chunking, no second POST on timeout, errors through `SecretScrubber`)
+- [x] 1.2 Turn `ReadOnlyGuardTests` into the write guard: writing words allowed only in `SonarWriter.cs`, `api/issues/set_` forbidden everywhere; verify the guard test passes and fails on a planted POST in another file
+- [x] 1.3 Add the transition mapping to `ServerCapabilities` (accept ≥ 10.4, wontfix before, falsepositive, reopen); verify with cases in `CapabilityTests`
 
 ## 2. Settings, rights and permissions
 

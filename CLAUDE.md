@@ -14,7 +14,7 @@ stack, workflows and process: trosinde/AzDO-mcp.
 - No real tokens, server URLs, names or customer data in code, tests, docs or commits.
   Use placeholders: `https://sonar.example.local`, "Max Muster".
 - Phase 1 is read only: GET endpoints only. Writing endpoints (`add_comment`, `do_transition`,
-  `bulk_change`) only in the code of `sonar_comment` / `sonar_set_status` (Phase 2); `ReadOnlyGuardTests` checks this.
+  `bulk_change`) only in the code of `sonar_comment` / `sonar_set_status` (Phase 2); `WriteGuardTests` checks this.
 - Data load: counts via facets with `ps=1`; code and rule texts only in `sonar_analyze_rule` / `sonar_get_finding`.
 - No new NuGet packages in `SonarMcp.Core`, `SonarMcp.Server`, `SonarMcp.Manager*` without asking the owner. Versions are
   pinned centrally in `Directory.Packages.props`. No GPL/AGPL dependency (`build/check-licenses.py`).

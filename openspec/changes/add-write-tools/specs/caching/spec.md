@@ -5,4 +5,4 @@ Only the write code (`src/SonarMcp.Core/Sonar/SonarWriter.cs`, used by `sonar_co
 
 #### Scenario: Guard
 - **WHEN** the tests run
-- **THEN** `ReadOnlyGuardTests` finds writing calls only in `SonarWriter.cs` and no `set_*` endpoint anywhere in `src/`
+- **THEN** `WriteGuardTests` finds writing calls only in `SonarWriter.cs` and no `set_*` endpoint anywhere in `src/`
