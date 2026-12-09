@@ -1,7 +1,7 @@
 <Window x:Class="SonarMcp.Manager.Tray.ApprovalWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SonarQube MCP Manager – approval" Width="440" SizeToContent="Height"
+        Title="SonarQube MCP Manager – approval" Width="480" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" Topmost="True" ShowActivated="False" FontFamily="{StaticResource UiFont}">
     <Border Margin="10" Background="{StaticResource ContentBg}" BorderBrush="{StaticResource ButtonBorder}" BorderThickness="1" CornerRadius="8" Padding="18,14"
@@ -29,12 +29,38 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- Writes: the comment that will be stored and the first findings. -->
+            <StackPanel Visibility="{Binding IsWrite, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                <TextBlock Text="Comment" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4" />
+                <Border BorderBrush="{StaticResource ButtonBorder}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Comment}" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource Text}" MaxHeight="90" />
+                </Border>
+                <TextBlock Text="Findings" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4" />
+                <ItemsControl ItemsSource="{Binding Findings}" AutomationProperties.Name="Findings to change">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="70" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Key}" FontSize="12" FontFamily="Consolas" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" FontSize="12" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding File, Mode=OneWay}" /><Run Text=":" /><Run Text="{Binding Line, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Column="2" Text="{Binding Severity}" FontSize="12" Foreground="{StaticResource TextMuted}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
             <Border Background="{StaticResource WarnBg}" CornerRadius="4" Padding="10,6" Margin="0,0,0,14">
                 <TextBlock Text="{Binding Remaining}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource WarnFg}" />
             </Border>
             <UniformGrid Columns="2">
                 <Button Style="{StaticResource Btn}" Content="Deny" Margin="0,0,8,0" Click="OnDeny" IsCancel="True" />
-                <Button Style="{StaticResource BtnPrimary}" Content="Allow" Click="OnApprove" />
+                <Button Style="{StaticResource BtnPrimary}" Content="{Binding AllowText}" Click="OnApprove" />
             </UniformGrid>
         </StackPanel>
     </Border>

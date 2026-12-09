@@ -34,6 +34,9 @@ public sealed record IssueQuery
     /// <summary>Only open findings (OPEN, CONFIRMED, REOPENED); false = also resolved ones (for single lookups).</summary>
     public bool OnlyOpen { get; init; } = true;
 
+    /// <summary>Only findings a user resolved: accepted (won't fix) or false positive – what "reopen" applies to. Needs OnlyOpen = false.</summary>
+    public bool OnlyResolvedByUser { get; init; }
+
     public IReadOnlyList<FacetKind> Facets { get; init; } = [];
 
     /// <summary>1..500; 1 for facet-only queries.</summary>

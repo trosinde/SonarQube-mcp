@@ -8,8 +8,9 @@ internal static class Scope
 {
     public sealed record Selection(IReadOnlyList<SonarProject> Projects, IReadOnlyList<string> Notes, bool IsAll);
 
-    public static async Task<Selection> ProjectsAsync(ToolInvocation inv, string argument = "projects")
+    public static async Task<Selection> ProjectsAsync(ToolInvocation inv, string argument = "projects", Func<IReadOnlyList<string>, Task<ProjectAuthorization>>? authorize = null)
     {
+        authorize ??= inv.Authorize;
         var requested = inv.Args.StringList(argument);
         var session = inv.Sonar;
         var notes = new List<string>();
@@ -58,7 +59,7 @@ internal static class Scope
             }
         }
 
-        var auth = chosen.Count == 0 ? new ProjectAuthorization([], []) : await inv.Authorize(chosen.Select(p => p.Key).ToList()).ConfigureAwait(false);
+        var auth = chosen.Count == 0 ? new ProjectAuthorization([], []) : await authorize(chosen.Select(p => p.Key).ToList()).ConfigureAwait(false);
         refused.AddRange(auth.Refused);
         notes.AddRange(refused.Select(r => $"{r.Project}: {r.Reason}"));
         var allowed = chosen.Where(p => auth.Allowed.Contains(p.Key, StringComparer.OrdinalIgnoreCase)).ToList();

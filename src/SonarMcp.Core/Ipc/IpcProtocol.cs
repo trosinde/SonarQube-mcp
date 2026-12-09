@@ -35,6 +35,45 @@ public sealed record ApprovalRequest
     public DateTimeOffset ExpiresAt { get; init; }
 
     public int ProcessId { get; init; }
+
+    /// <summary>Set for sonar_comment and sonar_set_status: what will be written.</summary>
+    public WriteApproval? Write { get; init; }
+}
+
+/// <summary>A finding as listed in the write approval window.</summary>
+public sealed record ApprovalFinding(string Key, string File, int? Line, string? Severity, string? Status);
+
+/// <summary>
+/// Details of a write for the approval window. The comment text travels only over the pipe:
+/// it is never logged or stored, neither by the server nor by the Manager.
+/// </summary>
+public sealed record WriteApproval
+{
+    /// <summary>comment, accept, false_positive or reopen.</summary>
+    public string Action { get; init; } = "";
+
+    /// <summary>"accept 19", "comment on 3" – the text of the Allow button after "Allow – ".</summary>
+    public string ButtonText { get; init; } = "";
+
+    public int Count { get; init; }
+
+    public string? Branch { get; init; }
+
+    public string? PullRequest { get; init; }
+
+    public string? Rule { get; init; }
+
+    public string? PreviewId { get; init; }
+
+    public DateTimeOffset? PreviewAt { get; init; }
+
+    /// <summary>Findings changed since the dry run (they will be skipped); null without preview.</summary>
+    public int? ChangedSince { get; init; }
+
+    public string? Comment { get; init; }
+
+    /// <summary>The first 10 findings.</summary>
+    public IReadOnlyList<ApprovalFinding> First { get; init; } = [];
 }
 
 public enum ApprovalOutcome

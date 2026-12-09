@@ -18,8 +18,8 @@ public sealed class PermissionTests
         Assert.Equal(PermissionMode.Allowed, PermissionEvaluator.Resolve(s, Tool("sonar_overview"), null, null).Mode);
         s.Groups[ToolGroup.System] = PermissionMode.Blocked;
         Assert.Equal(PermissionMode.Allowed, PermissionEvaluator.Evaluate(Tool("ping"), null, null, s).Mode);
-        Assert.Equal(PermissionMode.Ask, PermissionSettings.DefaultFor(ToolGroup.Status));
-        Assert.Equal(PermissionMode.Ask, PermissionSettings.DefaultFor(ToolGroup.Comments));
+        Assert.Equal(PermissionMode.Blocked, PermissionSettings.DefaultFor(ToolGroup.Status));
+        Assert.Equal(PermissionMode.Blocked, PermissionSettings.DefaultFor(ToolGroup.Comments));
     }
 
     [Fact]

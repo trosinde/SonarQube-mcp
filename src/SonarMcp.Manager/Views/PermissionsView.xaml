@@ -4,6 +4,11 @@
     <DockPanel Margin="28,18,28,12">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <Button DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" Content="Save" Command="{Binding SaveCommand}" VerticalAlignment="Bottom" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,16,0">
+                <TextBlock Text="Max findings per job" FontSize="12.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Width="64" Height="26" VerticalContentAlignment="Center" Text="{Binding MaxWriteFindings, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Max findings per job" ToolTip="Largest write job (sonar_comment, sonar_set_status); a larger dry run is refused." />
+            </StackPanel>
             <StackPanel>
                 <TextBlock Text="Tools &amp; permissions" Style="{StaticResource H1}" FontSize="26" />
                 <TextBlock Text="{Binding SubtitleText}" FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0" TextWrapping="Wrap" />
@@ -21,13 +26,13 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="236" />
-                        <ColumnDefinition Width="148" />
-                        <ColumnDefinition Width="210" />
+                        <ColumnDefinition Width="124" />
+                        <ColumnDefinition Width="220" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Level" Style="{StaticResource TableHeader}" Margin="12,7" />
                     <TextBlock Grid.Column="1" Text="Mode¹" Style="{StaticResource TableHeader}" Margin="12,7" />
                     <TextBlock Grid.Column="2" Text="Token right²" Style="{StaticResource TableHeader}" Margin="12,7" />
-                    <TextBlock Grid.Column="3" Text="Note" Style="{StaticResource TableHeader}" Margin="12,7" />
+                    <TextBlock Grid.Column="3" Text="Effective · note" Style="{StaticResource TableHeader}" Margin="12,7" />
                 </Grid>
                 <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource CardBorder}" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -39,8 +44,8 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="236" />
-                                            <ColumnDefinition Width="148" />
-                                            <ColumnDefinition Width="210" />
+                                            <ColumnDefinition Width="124" />
+                                            <ColumnDefinition Width="220" />
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="{Binding IndentWidth, Converter={StaticResource Indent}}" VerticalAlignment="Center">
@@ -73,11 +78,16 @@
                                                     Command="{Binding ResetCommand}" Visibility="{Binding IsInherited, Converter={StaticResource InvBoolToVis}}" />
                                         </StackPanel>
 
+
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,4" VerticalAlignment="Center">
                                             <ContentPresenter Content="{Binding Right}" />
                                         </StackPanel>
 
-                                        <TextBlock Grid.Column="3" x:Name="hint" Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="12,4" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <StackPanel Grid.Column="3" Margin="12,4" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Effective}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Text}"
+                                                       Visibility="{Binding Effective, Converter={StaticResource NullToVis}}" />
+                                            <TextBlock x:Name="hint" Text="{Binding Hint}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
                                 <DataTemplate.Triggers>

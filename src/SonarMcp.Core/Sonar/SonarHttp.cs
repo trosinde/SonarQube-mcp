@@ -8,7 +8,7 @@ using SonarMcp.Core.Instances;
 namespace SonarMcp.Core.Sonar;
 
 /// <summary>
-/// GET-only HTTP access to one SonarQube instance: Basic auth with the token, gzip, keep-alive,
+/// HTTP access to one SonarQube instance (GET here; the only writing requests are built in SonarWriter): Basic auth with the token, gzip, keep-alive,
 /// at most N parallel requests, timeout per request and one retry on 429/503.
 /// </summary>
 public sealed class SonarHttp
@@ -60,9 +60,18 @@ public sealed class SonarHttp
         }
     }
 
-    public async Task<string> GetTextAsync(string path, IEnumerable<KeyValuePair<string, string?>> query, CancellationToken ct)
+    public Task<string> GetTextAsync(string path, IEnumerable<KeyValuePair<string, string?>> query, CancellationToken ct)
     {
         var url = BuildUrl(path, query);
+        return SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), path, null, ct);
+    }
+
+    /// <summary>
+    /// Sends one request (built anew for the retry) with the parallel limit, the timeout and one retry on 429/503.
+    /// A timeout is never retried. <paramref name="forbiddenHint"/> replaces the Browse hint of a 403.
+    /// </summary>
+    internal async Task<string> SendAsync(Func<HttpRequestMessage> request, string path, string? forbiddenHint, CancellationToken ct)
+    {
         for (var attempt = 0; ; attempt++)
         {
             await _parallel.WaitAsync(ct).ConfigureAwait(false);
@@ -75,7 +84,8 @@ public sealed class SonarHttp
                 Interlocked.Increment(ref _requests);
                 try
                 {
-                    response = await _http.GetAsync(url, timeout.Token).ConfigureAwait(false);
+                    using var message = request();
+                    response = await _http.SendAsync(message, timeout.Token).ConfigureAwait(false);
                     body = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -107,19 +117,19 @@ public sealed class SonarHttp
                     continue;
                 }
 
-                throw Error(status, path, body);
+                throw Error(status, path, body, forbiddenHint);
             }
         }
     }
 
-    private SonarApiException Error(int status, string path, string body)
+    private SonarApiException Error(int status, string path, string body, string? forbiddenHint)
     {
         var detail = ErrorText(body);
         var suffix = detail is null ? "" : $" SonarQube says: {detail}";
         return status switch
         {
             401 => new(SonarErrorKind.Unauthorized, $"Token for instance {InstanceName} rejected (401) – expired or revoked; replace it in SonarQube MCP Manager (or: sonar-mcp instance set-token {InstanceName}).", status),
-            403 => new(SonarErrorKind.Forbidden, $"No permission (403) on {InstanceName} for {path} – the token's user needs “Browse” on the project.{suffix}", status),
+            403 => new(SonarErrorKind.Forbidden, $"No permission (403) on {InstanceName} for {path} – {forbiddenHint ?? "the token's user needs “Browse” on the project"}.{suffix}", status),
             404 => new(SonarErrorKind.NotFound, $"Not found (404) on {InstanceName}: {path}.{suffix}", status),
             400 => new(SonarErrorKind.BadRequest, $"SonarQube ({InstanceName}) rejected the request (400).{suffix}", status),
             429 => new(SonarErrorKind.RateLimited, $"SonarQube ({InstanceName}) is rate limiting (429) – try again in a minute.", status),

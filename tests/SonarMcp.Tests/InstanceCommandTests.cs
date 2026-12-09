@@ -12,7 +12,7 @@ public sealed class InstanceCommandTests : IDisposable
         var output = new StringWriter();
         var error = new StringWriter();
         var code = await InstanceCommand.RunAsync(["instance", .. args], store, new ServerSettings(), new StringReader(input), output, error,
-            http is null ? null : () => http, ct: TestContext.Current.CancellationToken);
+            http is null ? null : () => http, ct: TestContext.Current.CancellationToken, permissions: new SonarMcp.Core.Permissions.PermissionStore(_dir.AppPaths));
         return (code, output.ToString(), error.ToString());
     }
 
@@ -48,6 +48,18 @@ public sealed class InstanceCommandTests : IDisposable
         Assert.Equal(["SHOP"], store.Find("PROD")!.HiddenProjects);
         await Run(store, "", null, "unhide", "PROD", "shop");
         Assert.Empty(store.Find("PROD")!.HiddenProjects);
+
+        (code, output, _) = await Run(store, "", null, "write", "PROD", "SHOP", "ask");
+        Assert.Equal(0, code);
+        Assert.Contains("Writing in SHOP on PROD is Ask", output);
+        var modes = new SonarMcp.Core.Permissions.PermissionStore(_dir.AppPaths).Get();
+        var shop = modes.Projects[SonarMcp.Core.Permissions.PermissionSettings.ProjectKey(store.Find("PROD")!.Id, "SHOP")];
+        Assert.Equal(SonarMcp.Core.Permissions.PermissionMode.Ask, shop.Groups[SonarMcp.Core.ToolGroup.Status]);
+        Assert.Equal(SonarMcp.Core.Permissions.PermissionMode.Ask, shop.Groups[SonarMcp.Core.ToolGroup.Comments]);
+        (code, _, _) = await Run(store, "", null, "write", "PROD", "SHOP", "blocked");
+        Assert.Equal(0, code);
+        (code, _, _) = await Run(store, "", null, "write", "PROD", "SHOP", "maybe");
+        Assert.Equal(2, code);
 
         (code, _, _) = await Run(store, "", null, "remove", "PROD");
         Assert.Equal(0, code);

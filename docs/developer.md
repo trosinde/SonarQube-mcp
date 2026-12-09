@@ -33,7 +33,7 @@ binding: the `PasswordBox` hands them to the view model in code-behind.
 
 | File | Content |
 |---|---|
-| `instances.json` | instances, detected version/edition, hidden projects, write switches – no secrets |
+| `instances.json` | instances, detected version/edition, hidden projects, token rights per project – no secrets |
 | `secrets\<id>.bin` | DPAPI-encrypted token |
 | `permissions.json` | modes per group, tool, instance, project |
 | `config.json` | optional limits: `matrixCacheMinutes`, `ruleCacheHours`, `maxParallelRequests`, `timeoutSeconds`, `pageBudgetChars`, `maxBranchesPerProject`, `maxRules` |

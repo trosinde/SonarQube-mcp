@@ -58,12 +58,18 @@ public sealed class PermissionNode : ObservableObject
 
     public double IndentWidth => Depth * 22;
 
-    /// <summary>System (always allowed) and the Phase 2 write groups: shown, not configurable.</summary>
+    /// <summary>System (always allowed): shown, not configurable.</summary>
     public bool IsFixed { get; }
+
+    /// <summary>Comments and Status: default Blocked, restricted by the token's right.</summary>
+    public bool IsWriteGroup => Group.IsWrite();
+
+    /// <summary>Effective result for write rows: "Ask", "Allowed", "Blocked", "Blocked · no right".</summary>
+    public string? Effective => _owner.EffectiveFor(this);
 
     public bool IsEditable => !IsFixed;
 
-    public string? FixedText => !IsFixed ? null : Group == ToolGroup.System ? "always allowed" : "Ask (default)";
+    public string? FixedText => IsFixed ? "always allowed" : null;
 
     public List<PermissionNode> Children { get; } = [];
 
@@ -124,7 +130,7 @@ public sealed class PermissionNode : ObservableObject
 
     public void Refresh()
     {
-        foreach (var n in new[] { nameof(Own), nameof(Mode), nameof(IsInherited), nameof(IsAllowed), nameof(IsAsk), nameof(IsBlocked), nameof(Hint), nameof(HintIsException), nameof(Right) })
+        foreach (var n in new[] { nameof(Own), nameof(Mode), nameof(IsInherited), nameof(IsAllowed), nameof(IsAsk), nameof(IsBlocked), nameof(Hint), nameof(HintIsException), nameof(Right), nameof(Effective) })
         {
             OnPropertyChanged(n);
         }
@@ -138,9 +144,9 @@ public sealed class PermissionsViewModel : ObservableObject
 {
     public const string Subtitle = "Group → tool → instance → project. The deepest level with a mode wins; the most restrictive limit always applies.";
     public const string Footnote1 = "¹ Allowed = runs at once · Ask = approval window, denied after 2 min without answer or when the Manager is not running · Blocked = rejected; blocked everywhere = not offered to the AI. Faded mode = inherited from the level above; ↺ removes an override.";
-    public const string Footnote2 = "² Effective right of the token on the project: read (Browse) or no access. A mode can only restrict it, never extend it. Projects start with the write switch off.";
+    public const string Footnote2 = "² Effective right of the token on the project: read (Browse), write (Administer Issues), read only or no access – from the last connection test. A mode can only restrict it, never extend it. Writing (Comments, Status) is Blocked until you set it to Allowed or Ask.";
 
-    private static readonly ToolGroup[] EditableGroups = [ToolGroup.Overview, ToolGroup.Findings];
+    private static readonly ToolGroup[] EditableGroups = [ToolGroup.Overview, ToolGroup.Findings, ToolGroup.Comments, ToolGroup.Status];
     private static readonly HashSet<string> SendsCode = ["sonar_analyze_rule", "sonar_get_finding"];
 
     private readonly ManagerContext _ctx;
@@ -149,6 +155,7 @@ public sealed class PermissionsViewModel : ObservableObject
     private readonly List<PermissionNode> _roots = [];
     private bool _isDirty;
     private bool _loading;
+    private int _maxWriteFindings;
 
     public PermissionsViewModel(ManagerContext ctx)
     {
@@ -162,6 +169,20 @@ public sealed class PermissionsViewModel : ObservableObject
     public IReadOnlyList<PermissionNode> Roots => _roots;
 
     public RelayCommand SaveCommand { get; }
+
+    /// <summary>"Max findings per job" (config.json MaxWriteFindings).</summary>
+    public int MaxWriteFindings
+    {
+        get => _maxWriteFindings;
+        set
+        {
+            var v = Math.Clamp(value, 1, 10_000);
+            if (Set(ref _maxWriteFindings, v) && !_loading)
+            {
+                IsDirty = true;
+            }
+        }
+    }
 
     public string SubtitleText => Subtitle;
 
@@ -215,6 +236,7 @@ public sealed class PermissionsViewModel : ObservableObject
         _loading = true;
         _draft = _ctx.SafePermissions();
         _instances = _ctx.SafeInstances();
+        MaxWriteFindings = _ctx.Settings.MaxWriteFindings;
         var expanded = AllNodes().Where(n => n.IsExpanded).Select(Key).ToHashSet();
         _roots.Clear();
 
@@ -225,11 +247,18 @@ public sealed class PermissionsViewModel : ObservableObject
         foreach (var g in EditableGroups)
         {
             var tools = ToolCatalog.All.Where(t => t.Group == g).ToList();
-            var group = new PermissionNode(this, PermissionLevel.Group, g, null, null, null, g.Display(), tools.Count == 1 ? "1 tool" : $"{tools.Count} tools", 0);
+            var note = g switch
+            {
+                ToolGroup.Comments => "sonar_comment · writes comments",
+                ToolGroup.Status => "sonar_set_status · needs Administer Issues",
+                _ => tools.Count == 1 ? "1 tool" : $"{tools.Count} tools",
+            };
+            var group = new PermissionNode(this, PermissionLevel.Group, g, null, null, null, g.Display(), note, 0);
             AddInstances(group, g, null, 1);
             foreach (var t in tools)
             {
-                var tool = new PermissionNode(this, PermissionLevel.Tool, g, t.Name, null, null, t.Name, SendsCode.Contains(t.Name) ? "sends source code" : null, 1);
+                var tool = new PermissionNode(this, PermissionLevel.Tool, g, t.Name, null, null, t.Name,
+                    SendsCode.Contains(t.Name) ? "sends source code" : t.IsWrite ? "writes to SonarQube" : null, 1);
                 AddInstances(tool, g, t.Name, 2);
                 group.Children.Add(tool);
             }
@@ -237,8 +266,6 @@ public sealed class PermissionsViewModel : ObservableObject
             _roots.Add(group);
         }
 
-        _roots.Add(new PermissionNode(this, PermissionLevel.Group, ToolGroup.Comments, null, null, null, "Comments", "Phase 2 · sonar_comment · needs write switch", 0, isFixed: true));
-        _roots.Add(new PermissionNode(this, PermissionLevel.Group, ToolGroup.Status, null, null, null, "Status", "Phase 2 · sonar_set_status · Administer Issues · needs write switch", 0, isFixed: true));
 
         foreach (var n in AllNodes().Where(n => expanded.Contains(Key(n))))
         {
@@ -394,12 +421,12 @@ public sealed class PermissionsViewModel : ObservableObject
     {
         if (n.IsFixed)
         {
-            return n.Group == ToolGroup.System ? "not configurable" : "Phase 2";
+            return "not configurable";
         }
 
         if (n.Level == PermissionLevel.Group)
         {
-            return "read";
+            return n.IsWriteGroup ? "write" : "read";
         }
 
         if (n.Own is not null)
@@ -428,6 +455,19 @@ public sealed class PermissionsViewModel : ObservableObject
             return new Pill("no access", StatusLevel.Error, "Marked not visible on the Projects page");
         }
 
+        if (n.IsWriteGroup)
+        {
+            var rights = i.RightsFor(key);
+            return rights switch
+            {
+                { Read: RightValue.No } => new Pill("no access", StatusLevel.Error, "The token cannot browse this project"),
+                { Write: RightValue.Yes } => new Pill("write", StatusLevel.Ok, "The token may comment and change the status (Administer Issues)"),
+                { Write: RightValue.No } => new Pill("read only", StatusLevel.Warning, "The token may comment but not change the status – Administer Issues missing"),
+                { Write: RightValue.NotApplicable } => new Pill("n/a", null, "No open finding to check the right – SonarQube decides"),
+                _ => new Pill("unknown", null, "Not checked yet – run the connection test on the Instances page"),
+            };
+        }
+
         return _ctx.Projects.Known(i.Id) is not { } known
             ? new Pill("?", null, "Project list not loaded yet")
             : known.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
@@ -435,11 +475,40 @@ public sealed class PermissionsViewModel : ObservableObject
                 : new Pill("no access", StatusLevel.Error, "The token cannot browse this project");
     }
 
+    /// <summary>Effective result of a write row, with the draft's modes and the token's rights.</summary>
+    internal string? EffectiveFor(PermissionNode n)
+    {
+        if (!n.IsWriteGroup || n.Level != PermissionLevel.Project)
+        {
+            return null;
+        }
+
+        var instance = n.Instance!;
+        var tool = n.Tool is { } name ? ToolCatalog.Find(name)! : ToolCatalog.All.First(t => t.Group == n.Group);
+        var d = PermissionEvaluator.Evaluate(tool, instance, n.Project, _draft);
+        return d.Mode switch
+        {
+            PermissionMode.Blocked => d.Kind switch
+            {
+                PermissionBlockKind.NoRight => "Blocked · no right",
+                PermissionBlockKind.NotVisible => "Blocked · not visible",
+                _ => "Blocked",
+            },
+            var m => m.ToString(),
+        };
+    }
+
     public bool Save()
     {
         try
         {
             _ctx.Permissions.Save(_draft);
+            if (_ctx.Settings.MaxWriteFindings != MaxWriteFindings)
+            {
+                var settings = _ctx.Settings with { MaxWriteFindings = MaxWriteFindings };
+                settings.Save(_ctx.Paths);
+                _ctx.Settings = settings;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TimeoutException or ConfigurationException)
         {

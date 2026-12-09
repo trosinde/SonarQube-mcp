@@ -36,7 +36,7 @@ catch (ConfigurationException ex)
 if (args.FirstOrDefault() == "instance")
 {
     Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-    return await InstanceCommand.RunAsync(args, store, settings, Console.In, Console.Out, Console.Error);
+    return await InstanceCommand.RunAsync(args, store, settings, Console.In, Console.Out, Console.Error, permissions: new SonarMcp.Core.Permissions.PermissionStore(paths));
 }
 
 if (!args.Contains("--stdio"))
@@ -58,6 +58,7 @@ try
 {
     paths.EnsureCreated();
     audit.Cleanup();
+    new SonarMcp.Core.Writes.JobStore(paths).Cleanup();
     if (store.GetAll().Count == 0)
     {
         Console.Error.WriteLine("Note: no SonarQube instance configured – open SonarQube MCP Manager.");

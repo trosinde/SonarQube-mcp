@@ -72,9 +72,9 @@ public sealed class PermissionSettings
 
     public static string ProjectKey(string instanceId, string projectKey) => instanceId + "/" + projectKey;
 
-    /// <summary>Read groups Allowed, write groups Ask; a group missing in a saved file gets this default too.</summary>
+    /// <summary>Read groups Allowed, write groups Blocked (writing is switched on actively); a group missing in a saved file gets this default too.</summary>
     public static PermissionMode DefaultFor(ToolGroup group) =>
-        group.IsWrite() ? PermissionMode.Ask : PermissionMode.Allowed;
+        group.IsWrite() ? PermissionMode.Blocked : PermissionMode.Allowed;
 }
 
 /// <param name="Reason">Text for blocked or ask decisions, null when allowed.</param>
@@ -86,8 +86,10 @@ public enum PermissionBlockKind
     Global,
     Instance,
     Project,
-    WriteDisabled,
     NotVisible,
+
+    /// <summary>The token lacks the right in SonarQube (connection test).</summary>
+    NoRight,
 }
 
 public static class PermissionEvaluator
@@ -160,8 +162,8 @@ public static class PermissionEvaluator
     }
 
     /// <summary>
-    /// Effective mode: the most restrictive of hierarchy, visibility and (for write tools) the
-    /// project write switch. A mode can only restrict, never extend SonarQube's own rights.
+    /// Effective mode: the most restrictive of hierarchy, visibility and the token's rights on the
+    /// project. A mode can only restrict, never extend SonarQube's own rights.
     /// </summary>
     public static PermissionDecision Evaluate(ToolDefinition tool, Instance? instance, string? projectKey, PermissionSettings s)
     {
@@ -179,9 +181,15 @@ public static class PermissionEvaluator
                 return new(PermissionMode.Blocked, $"no access – {projectKey} is marked not visible", PermissionBlockKind.NotVisible);
             }
 
-            if (tool.IsWrite && !instance.AllowsWrite(projectKey))
+            var rights = instance.RightsFor(projectKey);
+            if (rights.Read == RightValue.No)
             {
-                return new(PermissionMode.Blocked, $"Blocked for {projectKey} (write switch off)", PermissionBlockKind.WriteDisabled);
+                return new(PermissionMode.Blocked, $"no access – the token cannot browse {projectKey}", PermissionBlockKind.NoRight);
+            }
+
+            if (tool.Group == ToolGroup.Status && rights.Write == RightValue.No)
+            {
+                return new(PermissionMode.Blocked, $"Blocked for {projectKey} (token may not change the status – Administer Issues missing)", PermissionBlockKind.NoRight);
             }
         }
 
@@ -191,6 +199,7 @@ public static class PermissionEvaluator
             {
                 ModeSource.ProjectGroup or ModeSource.ProjectTool => new(PermissionMode.Blocked, $"Blocked for {projectKey}", PermissionBlockKind.Project),
                 ModeSource.InstanceGroup or ModeSource.InstanceTool => new(PermissionMode.Blocked, $"Blocked for instance {instance!.Name}", PermissionBlockKind.Instance),
+                _ when tool.IsWrite && projectKey is not null => new(PermissionMode.Blocked, $"Blocked for {projectKey} (writing not switched on)", PermissionBlockKind.Global),
                 _ => new(PermissionMode.Blocked, "Tool blocked", PermissionBlockKind.Global),
             };
         }

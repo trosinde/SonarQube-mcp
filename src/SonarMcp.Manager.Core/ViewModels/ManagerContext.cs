@@ -41,6 +41,9 @@ public sealed class ManagerContext
 
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
+    /// <summary>config.json as loaded at start; the permissions page edits MaxWriteFindings.</summary>
+    public ServerSettings Settings { get; set; } = new();
+
     /// <summary>Footer text after "v1.0.0 · " when no <see cref="Updates"/> service is set.</summary>
     public string UpdateStatus { get; set; } = "Updates: not configured";
 

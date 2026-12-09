@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using System.Windows.Threading;
 using SonarMcp.Core;
 using SonarMcp.Core.Audit;
+using SonarMcp.Core.Writes;
+using WriteResult = SonarMcp.Core.Writes.WriteResult;
 using SonarMcp.Core.Caching;
 using SonarMcp.Core.Instances;
 using SonarMcp.Core.Ipc;
@@ -80,6 +82,9 @@ public sealed class Fixture : IAsyncDisposable
             ReminderDays = 14,
             Detected = new DetectedServer("10.8.0.100206", "enterprise", now.AddHours(-2)),
         };
+        // Phase 2: SHOP may write; OPS is read only (see the permissions below).
+        prod.ProjectRights["SHOP"] = new ProjectRights(RightValue.Yes, RightValue.Yes, now.AddHours(-2));
+        prod.ProjectRights["OPS"] = new ProjectRights(RightValue.Yes, RightValue.No, now.AddHours(-2));
         store.Save(prod, Token);
         store.Save(new Instance
         {
@@ -95,10 +100,16 @@ public sealed class Fixture : IAsyncDisposable
         modes.Groups[ToolGroup.Findings] = PermissionMode.Ask;
         modes.ForInstance(prod.Id).Groups[ToolGroup.Findings] = PermissionMode.Allowed;
         modes.ForProject(PermissionSettings.ProjectKey(prod.Id, "OPS")).Tools["sonar_analyze_rule"] = PermissionMode.Ask;
+        // Writing switched on for SHOP (Ask) and OPS (Allowed, but the token may only comment there).
+        var shop = modes.ForProject(PermissionSettings.ProjectKey(prod.Id, "SHOP"));
+        shop.Groups[ToolGroup.Comments] = PermissionMode.Ask;
+        shop.Groups[ToolGroup.Status] = PermissionMode.Ask;
+        modes.ForProject(PermissionSettings.ProjectKey(prod.Id, "OPS")).Groups[ToolGroup.Status] = PermissionMode.Allowed;
         permissions.Save(modes);
 
         var audit = new AuditLog(paths);
         SeedLog(audit);
+        SeedJob(paths, audit, prod.Id);
 
         var host = new ManagerHost(new NamedPipeServerTransport(PipeNames.ForCurrentUser()));
         host.Start();
@@ -181,6 +192,71 @@ public sealed class Fixture : IAsyncDisposable
             });
         }
     }
+
+    /// <summary>Write job j-0419 (17 of 19 findings accepted) with its dry run and execute records.</summary>
+    private static void SeedJob(AppPaths paths, AuditLog audit, string prodId)
+    {
+        var now = DateTimeOffset.Now;
+        var findings = Enumerable.Range(1, 19).Select(i => i switch
+        {
+            4 => new JobFinding($"AZ-{i:000}", "SHOP", WriteResult.Skipped, WriteReasons.Changed, "OPEN"),
+            11 => new JobFinding($"AZ-{i:000}", "SHOP", WriteResult.Skipped, WriteReasons.TransitionNotAllowed, "CONFIRMED"),
+            _ => new JobFinding($"AZ-{i:000}", "SHOP", WriteResult.Done, null, "OPEN"),
+        }).ToList();
+        var job = new WriteJob
+        {
+            JobId = "j-0419",
+            Time = now.AddMinutes(-1),
+            Client = "Claude Code",
+            Tool = "sonar_set_status",
+            InstanceId = prodId,
+            Instance = "PROD",
+            Action = "accept",
+            Transition = "accept",
+            PreviewId = "p-7f3a9c21",
+            Rule = "java:S2077",
+            Findings = findings,
+        };
+        new JobStore(paths).Save(job);
+        audit.Append(new AuditRecord
+        {
+            Time = now.AddMinutes(-4), Client = "Claude Code", Tool = "sonar_set_status", Instance = "PROD", Project = "SHOP",
+            Outcome = AuditOutcome.Ok, Result = "OK · preview p-7f3a9c21", Findings = 19, DurationMs = 710, Step = WriteStep.DryRun, PreviewId = job.PreviewId,
+        });
+        audit.Append(new AuditRecord
+        {
+            Time = job.Time, Client = "Claude Code", Tool = "sonar_set_status", Instance = "PROD", Project = "SHOP",
+            Outcome = AuditOutcome.Ok, Result = "17 done, 2 skipped, 0 failed", Findings = 19, DurationMs = 2310, IsWrite = true,
+            Step = WriteStep.Execute, PreviewId = job.PreviewId, JobId = job.JobId, RequestId = "r-7f3a9c21", Done = 17, Skipped = 2, Failed = 0,
+        });
+    }
+
+    /// <summary>Write approval for the approval window screenshot (accept 19 findings in SHOP).</summary>
+    public static ApprovalRequest WriteRequest() => new()
+    {
+        Client = "Claude Code",
+        Tool = "sonar_set_status",
+        Instance = "PROD",
+        Projects = ["SHOP"],
+        Title = "Claude Code wants to accept 19 findings in SHOP",
+        Summary = "sonar_set_status java:S2077 · 19 findings",
+        FindingCount = 19,
+        CreatedAt = DateTimeOffset.Now,
+        ExpiresAt = DateTimeOffset.Now.AddMinutes(2),
+        ProcessId = Environment.ProcessId,
+        Write = new WriteApproval
+        {
+            Action = "accept",
+            ButtonText = "accept 19",
+            Count = 19,
+            Rule = "java:S2077",
+            PreviewId = "p-7f3a9c21",
+            PreviewAt = DateTimeOffset.Now.AddMinutes(-3),
+            ChangedSince = 0,
+            Comment = "[AI-assisted review] Parameters are bound; the query is built from constants only.",
+            First = Enumerable.Range(1, 10).Select(i => new ApprovalFinding($"AZ-{i:000}", $"src/main/java/shop/Repo{i}.java", 40 + i, i <= 3 ? "BLOCKER" : "HIGH", "OPEN")).ToList(),
+        },
+    };
 
     private async Task ConnectServersAsync(ManagerHost host)
     {

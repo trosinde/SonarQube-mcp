@@ -422,8 +422,9 @@ public class PermissionsViewModelTests
         Assert.Equal(["System", "Overview", "Findings", "Comments", "Status"], vm.Roots.Select(r => r.Title));
         Assert.True(vm.Roots[0].IsFixed);
         Assert.Equal("always allowed", vm.Roots[0].FixedText);
-        vm.Roots[3].Own = PermissionMode.Allowed;
+        vm.Roots[0].Own = PermissionMode.Blocked;
         Assert.False(vm.IsDirty);
+        Assert.False(vm.Roots[3].IsFixed);
 
         var analyze = vm.Find(ToolGroup.Findings, "sonar_analyze_rule")!;
         Assert.Equal("sends source code", analyze.Note);
@@ -456,6 +457,44 @@ public class PermissionsViewModelTests
         Assert.True(p.IsAsk);
         Assert.True(p.IsInherited);
         Assert.Equal("as instance", p.Hint);
+    }
+
+    [Fact]
+    public async Task Write_rows_show_mode_right_and_effective_result()
+    {
+        await using var m = new ManagerHarness(configure: i =>
+        {
+            i.ProjectRights["SHOP"] = new ProjectRights("yes", "yes", DateTimeOffset.UnixEpoch);
+            i.ProjectRights["OPS"] = new ProjectRights("yes", "no", DateTimeOffset.UnixEpoch);
+        });
+        await m.Ctx.Projects.LoadAsync(m.H.Store.Find("PROD")!, ct: TestContext.Current.CancellationToken);
+        var vm = new PermissionsViewModel(m.Ctx);
+
+        var shop = vm.Find(ToolGroup.Status, null, "PROD", "SHOP")!;
+        var ops = vm.Find(ToolGroup.Status, null, "PROD", "OPS")!;
+        var legacy = vm.Find(ToolGroup.Status, null, "PROD", "LEGACY")!;
+        Assert.Equal(PermissionMode.Blocked, shop.Mode);
+        Assert.Equal("Blocked", shop.Effective);
+        Assert.Equal("write", shop.Right!.Text);
+        Assert.Equal("read only", ops.Right!.Text);
+        Assert.Equal("unknown", legacy.Right!.Text);
+        Assert.Null(vm.Find(ToolGroup.Findings, null, "PROD", "SHOP")!.Effective);
+
+        shop.IsAsk = true;
+        ops.IsAllowed = true;
+        vm.Find(ToolGroup.Comments, null, "PROD", "OPS")!.IsAsk = true;
+        Assert.True(vm.IsDirty);
+        Assert.Equal("Ask", shop.Effective);
+        Assert.Equal("Blocked · no right", ops.Effective);
+        Assert.Equal("Ask", vm.Find(ToolGroup.Comments, null, "PROD", "OPS")!.Effective);
+        Assert.Equal("Blocked", vm.Find(ToolGroup.Comments, null, "PROD", "SHOP")!.Effective);
+
+        vm.MaxWriteFindings = 250;
+        Assert.True(vm.Save());
+        var saved = m.H.Permissions.Get().Projects[PermissionSettings.ProjectKey(m.H.Store.Find("PROD")!.Id, "SHOP")];
+        Assert.Equal(PermissionMode.Ask, saved.Groups[ToolGroup.Status]);
+        Assert.Equal(250, ServerSettings.Load(m.H.Paths).MaxWriteFindings);
+        Assert.Equal("Ask", vm.Find(ToolGroup.Status, null, "PROD", "SHOP")!.Effective);
     }
 
     [Fact]
@@ -509,6 +548,108 @@ public class LogViewModelTests
         Assert.Empty(Directory.GetFiles(m.H.Paths.RuleCacheDirectory));
         Assert.Contains(m.Dialogs.Messages, x => x.Contains("1 rule texts"));
     }
+
+    /// <summary>Accepts AX1–AX3 in FakeSonar and records job j-0419 with its audit record.</summary>
+    private static async Task<SonarMcp.Core.Writes.WriteJob> AcceptedJobAsync(ManagerHarness m)
+    {
+        var sonar = m.H.Sonar;
+        var keys = new[] { "AX1", "AX2", "AX3" };
+        var before = sonar.Issues.Where(i => keys.Contains(i.Key)).ToDictionary(i => i.Key);
+        await sonar.BulkChangeAsync(keys, sonar.Capabilities.AcceptTransition, "[AI-assisted review] reviewed", TestContext.Current.CancellationToken);
+        var job = new SonarMcp.Core.Writes.WriteJob
+        {
+            JobId = "j-0419",
+            Time = DateTimeOffset.UtcNow.AddMinutes(-5),
+            Client = "claude-code",
+            Tool = "sonar_set_status",
+            InstanceId = m.H.Instance.Id,
+            Instance = m.H.Instance.Name,
+            Action = "accept",
+            Transition = sonar.Capabilities.AcceptTransition,
+            PreviewId = "p-1a2b3c4d",
+            Rule = "java:S2077",
+            Findings =
+            [
+                .. keys.Select(k => new SonarMcp.Core.Writes.JobFinding(k, "SHOP", "done", null, before[k].Status, before[k].Resolution)),
+                new SonarMcp.Core.Writes.JobFinding("AX9", "SHOP", "skipped", "changed since the dry run"),
+            ],
+        };
+        new SonarMcp.Core.Writes.JobStore(m.H.Paths).Save(job);
+        m.H.Audit.Append(new AuditRecord { Time = job.Time.AddMinutes(-1), Client = "claude-code", Tool = "sonar_set_status", Instance = "PROD", Project = "SHOP", Outcome = AuditOutcome.Ok, Result = "OK", Step = "dry run", PreviewId = job.PreviewId, Findings = 4 });
+        m.H.Audit.Append(new AuditRecord { Time = job.Time, Client = "claude-code", Tool = "sonar_set_status", Instance = "PROD", Project = "SHOP", Outcome = AuditOutcome.Ok, Result = "OK", Step = "execute", PreviewId = job.PreviewId, JobId = job.JobId, RequestId = "r-1", IsWrite = true, Findings = 4, Done = 3, Skipped = 1, Failed = 0 });
+        return job;
+    }
+
+    [Fact]
+    public async Task Write_jobs_filter_and_details_show_result_per_finding()
+    {
+        await using var m = new ManagerHarness();
+        await AcceptedJobAsync(m);
+        m.Log("sonar_overview", AuditOutcome.Ok, "OK");
+
+        var vm = new LogViewModel(m.Ctx);
+        vm.ResultFilter = LogViewModel.WriteJobs;
+        Assert.Equal(2, vm.Rows.Count);
+        vm.SelectedRow = vm.Rows.First(r => r.JobId == "j-0419");
+        var job = Assert.IsType<JobDetails>(vm.SelectedJob);
+        Assert.Equal("accept 4 findings in SHOP · job j-0419", job.Title);
+        Assert.Contains(job.Details, d => d.Label == "Preview" && d.Value.StartsWith("p-1a2b3c4d · dry run", StringComparison.Ordinal));
+        Assert.Contains(job.Details, d => d.Label == "Approval" && d.Value == "asked · allowed");
+        Assert.Contains(job.Details, d => d.Label == "Result" && d.Value == "3 done, 1 skipped, 0 failed");
+        var skipped = job.Findings[0];
+        Assert.Equal(("AX9", "skipped", "changed since the dry run"), (skipped.Key, skipped.Result.Text, skipped.Reason));
+        Assert.Equal("Undo – reopen 3", job.UndoText);
+    }
+
+    [Fact]
+    public async Task Undo_reopens_findings_still_accepted_as_new_job_and_marks_the_old_one()
+    {
+        await using var m = new ManagerHarness();
+        await AcceptedJobAsync(m);
+        // Someone reopened AX3 in SonarQube in the meantime: the Undo leaves it alone.
+        await m.H.Sonar.DoTransitionAsync("AX3", "reopen", TestContext.Current.CancellationToken);
+        m.H.Sonar.Writes.Clear();
+
+        var vm = new LogViewModel(m.Ctx);
+        vm.SelectedRow = vm.Rows.First(r => r.JobId == "j-0419");
+        await vm.UndoCommand.ExecuteAsync();
+
+        Assert.Contains(m.Dialogs.Messages, x => x.StartsWith("confirm: Reopen 2 findings of job j-0419 in PROD?", StringComparison.Ordinal) && x.Contains("1 finding(s) changed since the job"));
+        var write = Assert.Single(m.H.Sonar.Writes);
+        Assert.Equal(("bulk_change", "reopen", "[AI-assisted review] Undo of job j-0419"), (write.Kind, write.Transition, write.Comment));
+        Assert.Equal(["AX1", "AX2"], write.Keys);
+        Assert.All(m.H.Sonar.Issues.Where(i => i.Key is "AX1" or "AX2"), i => Assert.Null(i.Resolution));
+
+        var store = new SonarMcp.Core.Writes.JobStore(m.H.Paths);
+        var old = store.Get("j-0419")!;
+        var undo = store.Get(old.UndoneBy!)!;
+        Assert.Equal(("undo", "SonarQube MCP Manager", "j-0419", 2), (undo.Step, undo.Client, undo.UndoOf, undo.Done));
+        Assert.False(old.CanUndo);
+        var record = m.H.Audit.Read(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddMinutes(1)).Single(r => r.Step == "undo");
+        Assert.Equal((undo.JobId, 2, "SonarQube MCP Manager"), (record.JobId, record.Done, record.Client));
+
+        Assert.Contains(vm.Rows, r => r.JobId == "j-0419" && r.Result.Text.EndsWith("· undone", StringComparison.Ordinal));
+        Assert.Contains(m.Dialogs.Messages, x => x.StartsWith("info: Undo of job j-0419: 2 done, 0 skipped, 0 failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Undo_does_nothing_when_declined_and_comment_jobs_have_no_undo()
+    {
+        await using var m = new ManagerHarness();
+        await AcceptedJobAsync(m);
+        m.H.Sonar.Writes.Clear();
+        m.Dialogs.ConfirmAnswer = false;
+
+        var vm = new LogViewModel(m.Ctx);
+        vm.SelectedRow = vm.Rows.First(r => r.JobId == "j-0419");
+        await vm.UndoCommand.ExecuteAsync();
+        Assert.Empty(m.H.Sonar.Writes);
+        Assert.Null(new SonarMcp.Core.Writes.JobStore(m.H.Paths).Get("j-0419")!.UndoneBy);
+
+        var comment = new SonarMcp.Core.Writes.WriteJob { JobId = "j-c1", Action = "comment", Findings = [new("AX4", "SHOP", "done")] };
+        Assert.Null(LogViewModel.Details(comment, []).UndoText);
+    }
+
 }
 
 public class SetupWizardTests
@@ -589,6 +730,46 @@ public class ApprovalViewModelTests
         time.Now = time.Now.AddMinutes(5);
         vm.Tick();
         Assert.True(vm.IsExpired);
+    }
+
+    [Fact]
+    public void Write_approval_shows_action_count_comment_and_findings()
+    {
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 8, 14, 32, 0, TimeSpan.Zero));
+        var request = new ApprovalRequest
+        {
+            Client = "Claude Code",
+            Tool = "sonar_set_status",
+            Instance = "PROD",
+            Projects = ["SHOP"],
+            FindingCount = 19,
+            Title = "Claude Code wants to accept 19 findings in SHOP",
+            CreatedAt = time.Now,
+            ExpiresAt = time.Now.AddMinutes(2),
+            Write = new WriteApproval
+            {
+                Action = "accept",
+                ButtonText = "accept 19",
+                Count = 19,
+                Rule = "java:S2077",
+                PreviewId = "p-7f3a91c2",
+                PreviewAt = time.Now.AddMinutes(-1),
+                ChangedSince = 1,
+                Comment = "[AI-assisted review] internal endpoint",
+                First = Enumerable.Range(1, 10).Select(n => new ApprovalFinding($"AX{n}", "src/Db.java", n, "HIGH", "OPEN")).ToList(),
+            },
+        };
+        var vm = new ApprovalViewModel(request, new PermissionSettings(), "id", time);
+
+        Assert.True(vm.IsWrite);
+        Assert.Equal("Claude Code wants to accept 19 findings in SHOP", vm.Headline);
+        Assert.Equal("Allow – accept 19", vm.AllowText);
+        Assert.Equal("[AI-assisted review] internal endpoint", vm.Comment);
+        Assert.Equal(10, vm.Findings.Count);
+        Assert.Contains(vm.Details, d => d is { Label: "Rule", Value: "java:S2077" });
+        Assert.Contains(vm.Details, d => d is { Label: "Findings", Value: "19 (first 10 below)" });
+        Assert.Contains(vm.Details, d => d.Label == "Preview" && d.Value.StartsWith("p-7f3a91c2 · dry run", StringComparison.Ordinal) && d.Value.EndsWith("1 changed since (will be skipped)", StringComparison.Ordinal));
+        Assert.Contains(vm.Details, d => d is { Label: "Why asked", Value: "Ask is the default for this group" });
     }
 }
 

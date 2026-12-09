@@ -74,6 +74,53 @@ One finding in detail: more code (`contextLines`, default 10, max 50), comments,
 
 *Prompt:* “Show finding AX1 with its history.”
 
+## sonar_comment and sonar_set_status (writing)
+
+These two tools change SonarQube. They are **Blocked** until you switch writing on for a group,
+instance or project with **Allowed** or **Ask** (see [permissions](permissions.md#writing)).
+
+| Tool | Does | Required |
+|---|---|---|
+| `sonar_comment` | Adds a comment | `text` |
+| `sonar_set_status` | `accept` (`wontfix` before SonarQube 10.4), `false_positive` or `reopen`, always with a comment | `action`, `comment` |
+
+Every comment starts with «[AI-assisted review] ». Select exactly one of `findingKey`, `findingKeys` or
+`ruleKey` (narrowed by `projects`, `severity`, `category`, `branch`). With `ruleKey`, `accept` and
+`false_positive` take open findings, `reopen` takes accepted and false-positive ones.
+
+**Dry run first.** For several findings the first call writes nothing: it returns a preview with a
+`previewId`, the count per project and severity, the first 10 findings and the mode (Allowed or Ask).
+
+*Prompt:* “Accept all findings of java:S2077 in SHOP – they are internal endpoints.”
+
+```text
+Preview p-7f3a91c2 · nothing changed. Would accept 23 findings in SHOP.
+{"dryRun":true,"previewId":"p-7f3a91c2","validUntil":"2026-12-09T10:15Z","action":"accept","transition":"accept","instance":"PROD",
+ "count":23,"limit":1000,"projects":{"SHOP":23},"bySeverity":{"BLOCKER":2,"HIGH":21},"first":[{"key":"AX1","file":"src/Db.java","line":10,…}],
+ "mode":"Ask","alreadyInTargetStatus":0,"next":"To write, call sonar_set_status with previewId=\"p-7f3a91c2\" and nothing else – the user is asked to approve."}
+```
+
+**Execute.** A second call with `previewId` only writes exactly the findings of the preview – the filter
+is not run again. In mode Ask the Manager shows the approval window first. The answer reports every
+finding as done, skipped or failed:
+
+```text
+accept 23 findings in SHOP: 22 done, 1 skipped, 0 failed (job j-0419c3d2)
+{"jobId":"j-0419c3d2","previewId":"p-7f3a91c2","action":"accept","done":["AX1",…],"skipped":[{"key":"AX2","reason":"changed since the dry run"}],
+ "undo":"The user can undo this job in SonarQube MCP Manager (Log)."}
+```
+
+Rules:
+
+- A preview lives in the server process that made it, is valid for 15 minutes (`PreviewMinutes` in
+  `config.json`) and runs at most once.
+- A finding changed in SonarQube after the dry run (new comment, other status) is skipped; so is a
+  finding that no longer offers the transition.
+- At most 1,000 findings per job (`MaxWriteFindings`); a larger dry run fails and asks to narrow the filter.
+- One `findingKey` is written at once (no preview) unless `dryRun=true`.
+- Several findings go out as `bulk_change` in packages of 500, without e-mail notifications.
+- Each job is recorded in `jobs\<jobId>.json` (keys, results, status before – not the comment text).
+
 ## sonar_list_instances and ping
 
 `sonar_list_instances` lists instances, version, edition and token state (never the token). `ping`
@@ -83,4 +130,5 @@ checks that the MCP server runs; it does not contact SonarQube.
 
 - SonarQube returns at most 10,000 findings per query; the answer says so when the limit is reached.
 - Code and rule texts are only loaded by `sonar_analyze_rule` and `sonar_get_finding`.
+- Only `sonar_comment` and `sonar_set_status` write to SonarQube; dry runs and all other tools read only.
 - At most 4 requests run in parallel per instance; one retry on 429/503.

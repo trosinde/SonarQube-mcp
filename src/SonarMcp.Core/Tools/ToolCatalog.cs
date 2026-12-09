@@ -7,7 +7,7 @@ namespace SonarMcp.Core.Tools;
 
 public static class ToolCatalog
 {
-    /// <summary>All tools of Phase 1 (read only), in the order they are usually used.</summary>
+    /// <summary>All tools, in the order they are usually used; the write tools (Phase 2) last.</summary>
     public static readonly IReadOnlyList<ToolDefinition> All =
     [
         SystemTools.ListInstances,
@@ -17,6 +17,8 @@ public static class ToolCatalog
         FindingTools.FindingsByRule,
         FindingTools.AnalyzeRule,
         FindingTools.GetFinding,
+        WriteTools.Comment,
+        WriteTools.SetStatus,
     ];
 
     public static ToolDefinition? Find(string name) => All.FirstOrDefault(t => t.Name == name);
@@ -143,6 +145,7 @@ public static class ServerInstructions
             + "→ sonar_analyze_rule (all findings of one rule with code, judge them together) → sonar_get_finding only when more context is needed.",
             "Categories are always Security, Reliability, Maintainability. Severities are returned as the instance names them; the field severityModel says which model (mqr or legacy). Do not convert between models.",
             "Without “projects” all projects the token can browse are used; without “branch” the main branch; only open findings.",
+            "Writing (sonar_comment, sonar_set_status) – only where the user enabled it: make a dry run first, show the user the preview, then execute it with previewId. Never write without the user asking for it.",
         };
 
         if (instances.Count == 0)

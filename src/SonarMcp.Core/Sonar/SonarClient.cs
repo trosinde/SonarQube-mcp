@@ -148,6 +148,10 @@ public sealed partial class SonarClient(SonarHttp http, ServerCapabilities capab
         {
             p.Add(caps.HasIssueStatuses ? Q("issueStatuses", "OPEN,CONFIRMED") : Q("resolved", "false"));
         }
+        else if (q.OnlyResolvedByUser)
+        {
+            p.Add(caps.HasIssueStatuses ? Q("issueStatuses", "ACCEPTED,FALSE_POSITIVE") : Q("resolutions", "WONTFIX,FALSE-POSITIVE"));
+        }
 
         if (q.Facets.Count > 0)
         {

@@ -14,6 +14,9 @@ using Microsoft.Extensions.Logging;
 
 namespace SonarSimulator;
 
+/// <summary>One write the simulator accepted: endpoint, keys, transition and comment (test data only).</summary>
+public sealed record SimWrite(string Endpoint, IReadOnlyList<string> Keys, string? Transition, string? Comment, string? TokenProfile);
+
 /// <summary>One request the simulator answered (the token itself is never recorded).</summary>
 public sealed record SimRequest(string Path, string Query, int Status, string? TokenProfile);
 
@@ -27,6 +30,9 @@ public sealed class Simulator : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly ConcurrentQueue<SimRequest> _requests = new();
+    private readonly ConcurrentQueue<SimWrite> _writes = new();
+    private readonly object _dataGate = new();
+    private int _clock;
 
     private Simulator(WebApplication app, SimulatorOptions options, SimData data)
     {
@@ -47,6 +53,14 @@ public sealed class Simulator : IAsyncDisposable
     public IReadOnlyList<SimRequest> Requests => _requests.ToArray();
 
     public void ClearRequests() => _requests.Clear();
+
+    /// <summary>Writes accepted by add_comment, do_transition and bulk_change.</summary>
+    public IReadOnlyList<SimWrite> Writes => _writes.ToArray();
+
+    public void ClearWrites() => _writes.Clear();
+
+    /// <summary>Simulates someone changing a finding in SonarQube (new comment, new update date).</summary>
+    public void Touch(string key) => Change(key, i => i, "max.muster", "Edited in SonarQube.");
 
     public static async Task<Simulator> StartAsync(SimulatorOptions? options = null, string url = "http://127.0.0.1:0", CancellationToken ct = default)
     {
@@ -95,9 +109,10 @@ public sealed class Simulator : IAsyncDisposable
                     return;
                 }
 
-                if (!HttpMethods.IsGet(ctx.Request.Method))
+                var isWrite = HttpMethods.IsPost(ctx.Request.Method) && path is "/api/issues/add_comment" or "/api/issues/do_transition" or "/api/issues/bulk_change";
+                if (!HttpMethods.IsGet(ctx.Request.Method) && !isWrite)
                 {
-                    await Error(ctx, 405, "This simulator only serves GET (Phase 1 is read-only).").ConfigureAwait(false);
+                    await Error(ctx, 405, "This simulator serves GET and the three issue write endpoints (POST) only.").ConfigureAwait(false);
                     return;
                 }
 
@@ -137,6 +152,9 @@ public sealed class Simulator : IAsyncDisposable
         _app.MapGet("/api/sources/lines", SourceLines);
         _app.MapGet("/api/project_branches/list", ListBranches);
         _app.MapGet("/api/project_pull_requests/list", ListPullRequests);
+        _app.MapPost("/api/issues/add_comment", (Func<HttpContext, Task<IResult>>)AddCommentAsync);
+        _app.MapPost("/api/issues/do_transition", (Func<HttpContext, Task<IResult>>)DoTransitionAsync);
+        _app.MapPost("/api/issues/bulk_change", (Func<HttpContext, Task<IResult>>)BulkChangeAsync);
         _app.Map("/api/{**rest}", (HttpContext ctx) => ErrorResult(404, $"Unknown url : {ctx.Request.Path}"));
 
         // Control endpoints for tests that drive the simulator out of process.
@@ -157,6 +175,17 @@ public sealed class Simulator : IAsyncDisposable
             return Results.NoContent();
         });
         _app.MapGet("/_sim/requests", () => Results.Json(Requests, JsonOptions));
+        _app.MapGet("/_sim/writes", () => Results.Json(Writes, JsonOptions));
+        _app.MapDelete("/_sim/writes", () =>
+        {
+            ClearWrites();
+            return Results.NoContent();
+        });
+        _app.MapPost("/_sim/touch/{key}", (string key) =>
+        {
+            Touch(key);
+            return Results.NoContent();
+        });
         _app.MapDelete("/_sim/requests", () =>
         {
             ClearRequests();
@@ -388,6 +417,7 @@ public sealed class Simulator : IAsyncDisposable
         Filter("severities", i => [i.LegacySeverity]);
         Filter("statuses", i => [i.Status]);
         Filter("issueStatuses", i => [i.IssueStatus]);
+        Filter("resolutions", i => i.Resolution is null ? [] : [i.Resolution]);
         // Like SonarQube: with a quality filter, severities only count impacts of those qualities.
         var qualities = List(ctx, "impactSoftwareQualities");
         IEnumerable<SimImpact> Impacts(SimIssue i) => i.Impacts.Where(x => qualities.Count == 0 || qualities.Contains(x.Quality));
@@ -473,7 +503,7 @@ public sealed class Simulator : IAsyncDisposable
             ["author"] = "max.muster@example.local",
             ["tags"] = new JsonArray(i.Rule == "java:S2077" ? ["cwe", "sql"] : Array.Empty<JsonNode>()),
             ["creationDate"] = "2026-11-02T09:30:00+0000",
-            ["updateDate"] = "2026-11-20T10:01:00+0000",
+            ["updateDate"] = i.UpdateDate,
             ["type"] = i.LegacyType,
             ["scope"] = "MAIN",
         };
@@ -519,13 +549,136 @@ public sealed class Simulator : IAsyncDisposable
 
         if (transitions)
         {
-            var list = !IsAdmin(ctx) ? [] : i.IsOpen
-                ? new[] { i.IssueStatus == "OPEN" ? "confirm" : "unconfirm", Options.HasIssueStatuses ? "accept" : "wontfix", "falsepositive" }
-                : ["reopen"];
-            o["transitions"] = new JsonArray(list.Select(t => (JsonNode)t).ToArray());
+            o["transitions"] = new JsonArray(Transitions(ctx, i).Select(t => (JsonNode)t).ToArray());
         }
 
         return o;
+    }
+
+    // ---- writes (Phase 2) ------------------------------------------------------------------------
+
+    /// <summary>Transitions the token may apply: like SonarQube, only with Administer Issues.</summary>
+    private string[] Transitions(HttpContext ctx, SimIssue i) =>
+        !IsAdmin(ctx) ? []
+        : i.IsOpen ? [i.IssueStatus == "OPEN" ? "confirm" : "unconfirm", Options.HasIssueStatuses ? "accept" : "wontfix", "falsepositive"]
+        : i.IssueStatus is "ACCEPTED" or "FALSE_POSITIVE" ? ["reopen"]
+        : [];
+
+    private static string StatusAfter(string transition) => transition switch
+    {
+        "accept" or "wontfix" => "ACCEPTED",
+        "falsepositive" => "FALSE_POSITIVE",
+        "confirm" => "CONFIRMED",
+        _ => "OPEN",
+    };
+
+    /// <summary>Applies a change and/or a comment to a finding with a new update date.</summary>
+    private void Change(string key, Func<SimIssue, SimIssue> change, string? login, string? comment)
+    {
+        lock (_dataGate)
+        {
+            var index = Data.Issues.FindIndex(x => x.Key == key);
+            if (index < 0)
+            {
+                return;
+            }
+
+            var date = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero).AddMinutes(Interlocked.Increment(ref _clock))
+                .ToString("yyyy-MM-dd'T'HH:mm:ss'+0000'", CultureInfo.InvariantCulture);
+            Data.Issues[index] = change(Data.Issues[index]) with { UpdateDate = date };
+            if (comment is not null)
+            {
+                if (!Data.Comments.TryGetValue(key, out var list))
+                {
+                    Data.Comments[key] = list = [];
+                }
+
+                list.Add(new SimComment(login ?? "sim", comment, date));
+            }
+        }
+    }
+
+    private SimIssue? Writable(HttpContext ctx, string? key) =>
+        Data.Issues.FirstOrDefault(i => i.Key == key && CanBrowse(ctx, i.Project));
+
+    private static string Login(HttpContext ctx) => ctx.Items["profile"] is TokenProfile.Admin ? "admin" : "browse";
+
+    private async Task<IResult> AddCommentAsync(HttpContext ctx)
+    {
+        var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var issue = Writable(ctx, form["issue"]);
+        var text = form["text"].ToString();
+        if (issue is null)
+        {
+            return ErrorResult(404, $"Issue with key '{form["issue"]}' does not exist");
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return ErrorResult(400, "The 'text' parameter is missing");
+        }
+
+        Change(issue.Key, i => i, Login(ctx), text);
+        _writes.Enqueue(new SimWrite("add_comment", [issue.Key], null, text, ctx.Items["profile"]?.ToString()));
+        return Json(new JsonObject { ["issue"] = IssueJson(ctx, Writable(ctx, issue.Key)!, issue.Branch, false, true) });
+    }
+
+    private async Task<IResult> DoTransitionAsync(HttpContext ctx)
+    {
+        var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var issue = Writable(ctx, form["issue"]);
+        var transition = form["transition"].ToString();
+        if (issue is null)
+        {
+            return ErrorResult(404, $"Issue with key '{form["issue"]}' does not exist");
+        }
+
+        if (!IsAdmin(ctx))
+        {
+            return ErrorResult(403, "Insufficient privileges");
+        }
+
+        if (!Transitions(ctx, issue).Contains(transition))
+        {
+            return ErrorResult(400, $"Transition from state {issue.IssueStatus} does not exist: {transition}");
+        }
+
+        Change(issue.Key, i => i with { IssueStatus = StatusAfter(transition) }, Login(ctx), null);
+        _writes.Enqueue(new SimWrite("do_transition", [issue.Key], transition, null, ctx.Items["profile"]?.ToString()));
+        return Json(new JsonObject { ["issue"] = IssueJson(ctx, Writable(ctx, issue.Key)!, issue.Branch, false, true) });
+    }
+
+    private async Task<IResult> BulkChangeAsync(HttpContext ctx)
+    {
+        var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var keys = form["issues"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (keys.Length == 0)
+        {
+            return ErrorResult(400, "The 'issues' parameter is missing");
+        }
+
+        if (keys.Length > 500)
+        {
+            return ErrorResult(400, $"'issues' can contains only 500 values, got {keys.Length}");
+        }
+
+        var transition = form["do_transition"].ToString() is { Length: > 0 } t ? t : null;
+        var comment = form["comment"].ToString() is { Length: > 0 } c ? c : null;
+        var success = 0;
+        foreach (var key in keys)
+        {
+            var issue = Writable(ctx, key);
+            if (issue is null || (transition is not null && !Transitions(ctx, issue).Contains(transition)))
+            {
+                continue;
+            }
+
+            Change(key, i => transition is null ? i : i with { IssueStatus = StatusAfter(transition) }, Login(ctx), comment);
+            success++;
+        }
+
+        _writes.Enqueue(new SimWrite("bulk_change", keys, transition, comment, ctx.Items["profile"]?.ToString()));
+        return Json(new JsonObject { ["total"] = keys.Length, ["success"] = success, ["ignored"] = keys.Length - success, ["failures"] = 0 });
     }
 
     private IResult Changelog(HttpContext ctx)

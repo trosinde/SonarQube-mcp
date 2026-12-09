@@ -122,12 +122,12 @@ Die Sicherheitsmechanismen sind die des AzDO MCP Servers (Specs tool-permissions
 | System | sonar_list_instances, ping | Immer Allowed, nicht einstellbar |
 | Overview | sonar_overview, sonar_list_branches | Allowed |
 | Findings | sonar_findings_by_rule, sonar_analyze_rule, sonar_get_finding | Allowed |
-| Comments | sonar_comment | Ask |
-| Status | sonar_set_status | Ask |
+| Comments | sonar_comment | Blocked |
+| Status | sonar_set_status | Blocked |
 
-**E****ffektiver Modus:** der restriktivste Wert aus Hierarchie, Schreibschalter, effektivem Recht und Sichtbarkeit (Blocked > Ask > Allowed). Ein Modus kann Rechte nur einschränken, nie erweitern.
+**E****ffektiver Modus:** der restriktivste Wert aus Hierarchie, effektivem Recht und Sichtbarkeit (Blocked > Ask > Allowed). Ein Modus kann Rechte nur einschränken, nie erweitern.
 
-- **Schreibschalter pro Projekt:** neue Projekte starten mit Schreibschalter aus; dann sind Comments und Status dort Blocked.
+- **Schreiben aktiv einschalten:** Comments und Status stehen ab Werk auf Blocked; Schreiben wird wie beim AzDO MCP pro Gruppe, Instanz oder Projekt mit Allowed oder Ask eingeschaltet. Einen separaten Schreibschalter gibt es nicht.
 - **Effektive Rechte pro Projekt:** Read (Browse) und Write (Administer Issues) mit Werten yes, no, n/a, ?. Read = no blockt alle Tools des Projekts. Kommentieren braucht laut API nur Browse; Write = no blockt deshalb nur Status, denn accept, falsepositive und wontfix verlangen Administer Issues. n/a und ? schränken nicht ein, SonarQube entscheidet. Prüfung beim Verbindungstest; für Write über die erlaubten Übergänge, die SonarQube pro Finding mitliefert.
 - **Sichtbarkeit:** ein als nicht sichtbar markiertes Projekt lehnt jeden Aufruf mit «no access» ab und fehlt in den Server-Instructions.
 - **Gefilterte Tool-Liste:** Tools, die für alle Projekte Blocked sind, fehlen in tools/list; teilweise gesperrte Tools nennen in ihrer Beschreibung die Projekte, in denen sie nicht gehen. Jede Änderung löst notifications/tools/list_changed aus.
@@ -207,9 +207,9 @@ Der SonarQube MCP Manager bekommt die Optik des AzDO MCP Managers: Tray-Icon plu
 | MCP Clients | Fertige Konfigurationszeilen für Claude Code, VS Code/Copilot, OpenCode (WSL) | Kopieren, direkt in die Client-Konfiguration schreiben |
 | Activity Log | Letzte Tool-Aufrufe und Schreibaufträge: Zeit, Tool, Projekt, Dauer, Cache-Treffer, Anzahl geänderter Findings, Fehler | Filtern, Cache leeren, Schreibauftrag rückgängig machen |
 
-**Dazu die Seite Tools & Permissions** (wie beim AzDO MCP Manager): Baum Group → Tool → Instance → Project, pro Zeile ein Schalter Allowed / Ask / Blocked, geerbte Werte blass, Ausnahmen markiert. Daneben pro Projekt der Schreibschalter und die Ampel der effektiven Rechte (Grün = Schreiben, Gelb = nur Lesen, Rot = kein Zugriff). Fussnoten erklären Modi und Ampel.
+**Dazu die Seite Tools & Permissions** (wie beim AzDO MCP Manager): Baum Group → Tool → Instance → Project, pro Zeile ein Schalter Allowed / Ask / Blocked, geerbte Werte blass, Ausnahmen markiert. Daneben pro Projekt die Ampel der effektiven Rechte (Grün = Schreiben, Gelb = nur Lesen, Rot = kein Zugriff). Fussnoten erklären Modi und Ampel.
 
-**Dazu auf Overview:** Stop, Resume und Restart für alle Server-Instanzen sowie die Liste der aktiven KI-Sitzungen. **Auf Instances & Tokens:** Verbindungstest mit Ergebnis Read und Write pro Projekt und «Neu einlesen» für neue Projekte, die standardmässig mit Schreibschalter aus starten.
+**Dazu auf Overview:** Stop, Resume und Restart für alle Server-Instanzen sowie die Liste der aktiven KI-Sitzungen. **Auf Instances & Tokens:** Verbindungstest mit Ergebnis Read und Write pro Projekt und «Neu einlesen» für neue Projekte; neue Projekte erben den Modus der Instanz, Schreiben bleibt also aus, bis es eingeschaltet wird.
 
 **Freigabe-Fenster:** Titel «<Client> wants to <Aktion> <Anzahl> findings in <Projekt>», darunter Regel, Projekte, Kommentartext, die ersten 10 Findings, Buttons Allow und Deny, Restzeit bis zur automatischen Ablehnung.
 
@@ -290,7 +290,7 @@ Die Umsetzung läuft spec-driven mit OpenSpec in fünf Changes, umgesetzt mit Cl
 
 Changes 1 bis 5 bilden **Phase 1** und enthalten nur lesende Tools; das Freigabemodell (Allowed, Ask, Blocked) ist trotzdem schon voll drin, weil es auch für lesende Tools gilt. Mit dem ersten Release ist Phase 1 abgeschlossen.
 
-**Phase 2** ist ein eigener Change **add-write-tools:** `sonar_comment` und `sonar_set_status` einzeln und im Bulk, Vorschau, Gruppen Comments und Status, Schreibschalter, Write-Prüfung im Verbindungstest, Undo im Protokoll, Integrationstest mit Schreiben.
+**Phase 2** ist ein eigener Change **add-write-tools:** `sonar_comment` und `sonar_set_status` einzeln und im Bulk, Vorschau, Gruppen Comments und Status (ab Werk Blocked), Write-Prüfung im Verbindungstest, Undo im Protokoll, Integrationstest mit Schreiben.
 
 **Abnahme, auf einem Standard-Benutzerkonto ohne Admin-Rechte:**
 

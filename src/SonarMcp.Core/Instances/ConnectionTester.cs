@@ -10,12 +10,17 @@ public sealed record ConnectionTestResult(
     string? Error,
     SonarErrorKind? ErrorKind = null)
 {
+    /// <summary>Read and Write per project the token can browse.</summary>
+    public IReadOnlyDictionary<string, ProjectRights> Rights { get; init; } = new Dictionary<string, ProjectRights>();
+
     public static ConnectionTestResult Failed(string error, SonarErrorKind? kind = null) => new(false, null, [], error, kind);
 }
 
 /// <summary>
-/// Checks an instance: version and edition, then the projects the token can browse. Updates
-/// <see cref="Instance.Detected"/> and <see cref="Instance.LastAuthFailure"/> in the store. GET only.
+/// Checks an instance: version and edition, the projects the token can browse and per project the
+/// rights Read and Write (one issue search with ps=1 and the transitions of one open finding).
+/// Updates <see cref="Instance.Detected"/>, <see cref="Instance.ProjectRights"/> and
+/// <see cref="Instance.LastAuthFailure"/> in the store. GET only.
 /// Used by "sonar-mcp instance test" and by the Manager.
 /// </summary>
 public sealed class ConnectionTester(InstanceStore store, ServerSettings settings, TimeProvider? time = null, Func<HttpMessageHandler>? handler = null)
@@ -39,17 +44,20 @@ public sealed class ConnectionTester(InstanceStore store, ServerSettings setting
         {
             var (version, edition) = await SonarClient.DetectAsync(http, ct).ConfigureAwait(false);
             var caps = ServerCapabilities.From(version, edition);
-            var projects = await new SonarClient(http, caps).SearchProjectsAsync(ct).ConfigureAwait(false);
+            var client = new SonarClient(http, caps);
+            var projects = await client.SearchProjectsAsync(ct).ConfigureAwait(false);
+            var rights = await CheckRightsAsync(client, projects.Select(p => p.Key).ToList(), _time.GetUtcNow(), ct).ConfigureAwait(false);
             if (persist)
             {
                 Persist(instance, i =>
                 {
                     i.Detected = new DetectedServer(version, edition, _time.GetUtcNow());
                     i.LastAuthFailure = null;
+                    i.ProjectRights = new Dictionary<string, ProjectRights>(rights);
                 });
             }
 
-            return new ConnectionTestResult(true, caps, projects, null);
+            return new ConnectionTestResult(true, caps, projects, null) { Rights = rights };
         }
         catch (SonarApiException ex)
         {
@@ -64,6 +72,33 @@ public sealed class ConnectionTester(InstanceStore store, ServerSettings setting
         {
             return ConnectionTestResult.Failed(SecretScrubber.Scrub(ex.Message, token), SonarErrorKind.Network);
         }
+    }
+
+    /// <summary>
+    /// Read and Write per project: Read yes when the search works (no when 403), Write from the
+    /// transitions of one open finding (n/a without open findings). The HTTP layer runs at most
+    /// N requests in parallel.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, ProjectRights>> CheckRightsAsync(ISonarClient client, IReadOnlyList<string> projects, DateTimeOffset now, CancellationToken ct)
+    {
+        var results = await Task.WhenAll(projects.Select(async p =>
+        {
+            try
+            {
+                var page = await client.SearchIssuesAsync(new IssueQuery { Projects = [p], PageSize = 1, WithTransitions = true }, ct).ConfigureAwait(false);
+                var write = page.Issues.Count == 0 ? RightValue.NotApplicable : ProjectRights.WriteFromTransitions(page.Issues[0].Transitions);
+                return (p, new ProjectRights(RightValue.Yes, write, now));
+            }
+            catch (SonarApiException ex) when (ex.Kind is SonarErrorKind.Forbidden)
+            {
+                return (p, new ProjectRights(RightValue.No, RightValue.No, now));
+            }
+            catch (SonarApiException ex) when (ex.Kind is not SonarErrorKind.Unauthorized)
+            {
+                return (p, ProjectRights.Unknown with { CheckedAt = now });
+            }
+        })).ConfigureAwait(false);
+        return results.ToDictionary(r => r.p, r => r.Item2, StringComparer.OrdinalIgnoreCase);
     }
 
     private void Persist(Instance instance, Action<Instance> change)

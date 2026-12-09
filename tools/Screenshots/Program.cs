@@ -144,6 +144,25 @@ public static class Program
         }, Path.Combine(manual, "permissions.png"));
         await Page("clients", null, null, Path.Combine(manual, "clients.png"), Path.Combine(assets, "feature-clients.png"));
         await Page("log", null, null, Path.Combine(manual, "log.png"), Path.Combine(assets, "feature-log.png"));
+        await Page("tools", null, async () =>
+        {
+            await WaitAsync(() => vm.Permissions.Roots.Count > 0, "permission tree");
+            foreach (var root in vm.Permissions.Roots)
+            {
+                root.IsExpanded = root.Group == SonarMcp.Core.ToolGroup.Status;
+                foreach (var child in root.Children.Take(1))
+                {
+                    child.IsExpanded = root.IsExpanded;
+                }
+            }
+        }, Path.Combine(manual, "permissions-write.png"));
+        await Page("log", null, () =>
+        {
+            vm.Log.Refresh();
+            vm.Log.ResultFilter = SonarMcp.Manager.Core.ViewModels.LogViewModel.WriteJobs;
+            vm.Log.SelectedRow = vm.Log.Rows.First(r => r.JobId == "j-0419");
+            return Task.CompletedTask;
+        }, Path.Combine(manual, "log-jobs.png"));
         await Page("wizard", null, null, Path.Combine(manual, "wizard.png"));
 
         // Tools & permissions with the approval window in front: the README picture for "you decide".
@@ -166,6 +185,16 @@ public static class Program
         await SettleAsync();
         Save(SideBySide((FrameworkElement)menu.Content, toast), Path.Combine(manual, "tray.png"));
 
+        // Approval window of a write: action, comment, first findings, "Allow – accept 19".
+        var writeApproval = new ApprovalWindow(new ApprovalViewModel(Fixture.WriteRequest(), fx.Context.SafePermissions(), fx.ProdId))
+        {
+            ShowActivated = false, ShowInTaskbar = false, Left = -20000, Top = -20000,
+        };
+        writeApproval.Show();
+        await SettleAsync();
+        Save(Render((FrameworkElement)writeApproval.Content, null), Path.Combine(manual, "approval-write.png"));
+
+        writeApproval.Close();
         approval.Close();
         menu.Close();
         window.Close();

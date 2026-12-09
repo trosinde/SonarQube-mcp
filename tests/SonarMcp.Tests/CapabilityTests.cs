@@ -56,3 +56,19 @@ public sealed class CapabilityTests
         Assert.Equal("MAJOR", legacy.NormalizeSeverity("Major"));
     }
 }
+
+public sealed class TransitionTests
+{
+    [Theory]
+    [InlineData("9.9.4.87374", WriteAction.Accept, "wontfix")]
+    [InlineData("10.3.0.1", WriteAction.Accept, "wontfix")]
+    [InlineData("10.4.0.1", WriteAction.Accept, "accept")]
+    [InlineData("2025.1.0.102418", WriteAction.Accept, "accept")]
+    [InlineData("9.9.4.87374", WriteAction.FalsePositive, "falsepositive")]
+    [InlineData("10.8.0.1", WriteAction.Reopen, "reopen")]
+    [InlineData("10.8.0.1", WriteAction.Comment, null)]
+    public void Transition_per_action_and_version(string version, WriteAction action, string? expected)
+    {
+        Assert.Equal(expected, ServerCapabilities.From(version, "developer").TransitionFor(action));
+    }
+}
