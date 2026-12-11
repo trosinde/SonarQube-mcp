@@ -237,7 +237,7 @@ internal static class FindingTools
     /// Project lists for issue searches: none when all projects are wanted (one request without
     /// filter), else chunks of 50 keys. Branches need exactly one project.
     /// </summary>
-    private static IReadOnlyList<IReadOnlyList<string>> ProjectChunks(Scope.Selection selection, string? branch, string? pr)
+    private static List<IReadOnlyList<string>> ProjectChunks(Scope.Selection selection, string? branch, string? pr)
     {
         if ((branch is not null || pr is not null) && selection.Projects.Count != 1)
         {
@@ -487,13 +487,13 @@ internal static class FindingTools
         var context = inv.Args.IntOr("contextLines", 10, 0, MaxContextLinesSingle);
 
         var page = await session.Client.SearchIssuesAsync(new IssueQuery { IssueKeys = [key], OnlyOpen = false, PageSize = 1, WithComments = true, WithTransitions = true }, ct).ConfigureAwait(false);
-        var issue = page.Issues.FirstOrDefault()
+        var issue = (page.Issues.Count > 0 ? page.Issues[0] : null)
             ?? throw new ToolArgumentException($"Finding “{key}” not found on {session.Instance.Name} (or the token cannot browse its project).");
 
         var auth = await inv.Authorize([issue.Project]).ConfigureAwait(false);
         if (auth.Allowed.Count == 0)
         {
-            var reason = auth.Refused.FirstOrDefault().Reason ?? "Tool blocked";
+            var reason = (auth.Refused.Count > 0 ? auth.Refused[0].Reason : null) ?? "Tool blocked";
             throw new ToolRefusedException(reason + ".", reason.StartsWith("no access", StringComparison.Ordinal) ? "no access" : "blocked", Audit.AuditOutcome.Blocked);
         }
 

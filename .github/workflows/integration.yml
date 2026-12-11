@@ -41,7 +41,7 @@ jobs:
           global-json-file: global.json
 
       - name: Build
-        run: dotnet build SonarMcp.sln -c Release
+        run: dotnet build SonarMcp.slnx -c Release
 
       - name: Prepare SonarQube (password, token, analysis)
         run: build/integration/prepare-sonarqube.sh

@@ -278,7 +278,7 @@ public sealed class PermissionsViewModel : ObservableObject
     }
 
     /// <summary>Projects of an instance: the token's list (when loaded) plus every project that has a mode.</summary>
-    private IReadOnlyList<string> ProjectsOf(Instance i)
+    private List<string> ProjectsOf(Instance i)
     {
         var prefix = i.Id + "/";
         var keys = (_ctx.Projects.Known(i.Id)?.Select(p => p.Key) ?? [])

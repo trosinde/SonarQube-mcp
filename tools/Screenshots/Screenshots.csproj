@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Dev tool, not shipped and not in SonarMcp.sln: renders the real WPF views of the Manager with placeholder
+    Dev tool, not shipped and not in SonarMcp.slnx: renders the real WPF views of the Manager with placeholder
     data to PNG files for the manual and the README. Windows only; run it from the repository root with
     dotnet run (project tools/Screenshots, configuration Release). See docs/developer.md.
   -->

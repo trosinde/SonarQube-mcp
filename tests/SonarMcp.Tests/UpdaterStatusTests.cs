@@ -1,5 +1,4 @@
 using SonarMcp.Core.Ipc;
-using SonarMcp.Manager.Core.Ipc;
 using SonarMcp.Manager.Core.Services;
 using SonarMcp.Manager.Core.ViewModels;
 

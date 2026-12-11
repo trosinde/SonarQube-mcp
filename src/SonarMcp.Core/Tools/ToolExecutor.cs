@@ -305,7 +305,7 @@ public sealed class ToolExecutor
         return new ProjectAuthorization(allowed, refused);
     }
 
-    private static string WritePhrase(WriteApproval write, IReadOnlyList<string> projects)
+    private static string WritePhrase(WriteApproval write, List<string> projects)
     {
         var where = projects.Count == 1 ? projects[0] : $"{projects.Count} projects";
         return (Writes.WriteActions.Parse(write.Action) ?? WriteAction.Comment).Phrase(write.Count, where);

@@ -34,7 +34,7 @@ stack, workflows and process: trosinde/AzDO-mcp.
 | `tests/SonarSimulator` | ASP.NET Minimal API simulating the SonarQube Web API (versions, editions, tokens, faults) |
 | `tests/SonarMcp.IntegrationTests` | the real `sonar-mcp` process over stdio against the simulator; `RealServerTests` against a real SonarQube |
 | `tests/integration-project` | small Python project analysed in the SonarQube container (`integration.yml`) |
-| `build/` | `Build-Release.ps1` (publish, sign, Velopack, zip, checksums), `Build-Manual.ps1` + `ManualBuilder` (manual PDF), `Test-ReleaseSignatures.ps1`, licence check |
+| `build/` | `Build-Release.ps1` (publish, sign, Velopack, zip, checksums), `Build-Manual.ps1` + `ManualBuilder` (manual PDF), `Test-ReleaseSignatures.ps1`, `coverage-gate.ps1`, licence check, repository setup (`Setup-Repository.ps1`, `Test-RepositorySetup.ps1`, `RepositoryState.ps1`) |
 | `tools/Screenshots` | renders the real Manager views with placeholder data for the manual (Windows) |
 | `docs/manual/` | user manual (English) |
 | `openspec/` | specs and changes (spec-driven); read before changing behaviour |
@@ -44,11 +44,12 @@ stack, workflows and process: trosinde/AzDO-mcp.
 ## Commands
 
 ```bash
-dotnet build SonarMcp.sln
-dotnet run --project tests/SonarMcp.Tests          # unit and contract tests (Linux and Windows)
-dotnet run --project tests/SonarMcp.IntegrationTests   # end to end against the simulator
+dotnet build SonarMcp.slnx
+dotnet test --solution SonarMcp.slnx               # all tests (Microsoft.Testing.Platform), Linux and Windows
+dotnet test --project tests/SonarMcp.Tests         # unit and contract tests only
 npx @fission-ai/openspec@1.17.0 validate --all --strict
-python3 build/check-licenses.py SonarMcp.sln
+python3 build/check-licenses.py SonarMcp.slnx
+pwsh ./build/Build-Manual.ps1 -SkipPdf             # manual as HTML -> artifacts/manual
 ```
 
 Set `SONARMCP_DATA` to a temp folder for manual server runs so the real profile stays untouched.
@@ -56,6 +57,16 @@ Outside Windows tokens come from `SONARMCP_TOKEN_<INSTANCE>`.
 
 ## Conventions
 
-- C# latest, nullable on, warnings are errors.
+- C# 14, nullable on, warnings are errors; .NET analyzers `latest-recommended` and code style from `.editorconfig`
+  are enforced in the build. Suppress a rule only in `.editorconfig`, with a reason.
 - Everything in English: user-facing strings, server messages, docs, code and commits (the concept stays German).
 - Small thematic commits, English messages.
+
+## CI and repository
+
+- `ci.yml`: `Build and test (Windows)` (build, all tests with trx and coverage, coverage gate `SonarMcp.Core`, manual
+  HTML as artifact `manual-html`), `Core tests (Linux) and licences`, `OpenSpec validate`. The ruleset
+  "main protection" requires `Build and test (Windows)` and `OpenSpec validate` – keep these names.
+- Repository settings, ruleset and signing secrets: `build/Setup-Repository.ps1` (dry run `-WhatIf`), audit
+  `build/Test-RepositorySetup.ps1`, or `/setup-repository` – owner only, in a local session with `gh` and admin
+  rights. Cloud sessions cannot set rulesets or secrets.

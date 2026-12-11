@@ -1,4 +1,3 @@
-using System.Net;
 using SonarMcp.Core.Audit;
 using SonarMcp.Core.Instances;
 using SonarMcp.Manager.Core.Clients;

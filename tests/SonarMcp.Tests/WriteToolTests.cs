@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using SonarMcp.Core;
 using SonarMcp.Core.Instances;
 using SonarMcp.Core.Ipc;
@@ -87,7 +86,7 @@ public sealed class WriteToolTests
         var (_, body) = await h.Ok("sonar_set_status", new { ruleKey = Rule, projects = new[] { "SHOP" }, action = "accept", comment = "ok" });
         Assert.Equal("Ask", (string)body["mode"]!);
         Assert.Empty(Manager(h).Requests);
-        var record = h.Records().Last();
+        var record = h.Records()[^1];
         Assert.Equal(WriteStep.DryRun, record.Step);
         Assert.Equal((string)body["previewId"]!, record.PreviewId);
     }
@@ -130,7 +129,7 @@ public sealed class WriteToolTests
         Assert.Equal(0, request.Write.ChangedSince);
         Assert.Equal("[AI-assisted review] internal endpoint", request.Write.Comment);
         Assert.Equal(5, request.Write.First.Count);
-        Assert.Equal((string)body["jobId"]!, h.Records().Last().JobId);
+        Assert.Equal((string)body["jobId"]!, h.Records()[^1].JobId);
     }
 
     [Fact]
@@ -187,7 +186,7 @@ public sealed class WriteToolTests
         using var h = Create(WithMany(20), settings: new ServerSettings { MaxWriteFindings = 10 });
         var error = await h.Error("sonar_set_status", new { ruleKey = Rule, projects = new[] { "SHOP" }, action = "accept", comment = "ok" });
         Assert.Equal("23 findings match – more than the limit of 10 per job. Narrow the filter (projects, severity, branch).", error);
-        Assert.Null(h.Records().Last().PreviewId);
+        Assert.Null(h.Records()[^1].PreviewId);
     }
 
     [Fact]
@@ -203,7 +202,7 @@ public sealed class WriteToolTests
         Assert.Equal("AX2", (string)body["skipped"]![0]!["key"]!);
         Assert.Equal("changed since the dry run", (string)body["skipped"]![0]!["reason"]!);
         Assert.Equal(["AX1", "AX3"], Assert.Single(h.Sonar.Writes).Keys);
-        var record = h.Records().Last();
+        var record = h.Records()[^1];
         Assert.Equal((WriteStep.Execute, 2, 1, 0), (record.Step, record.Done, record.Skipped, record.Failed));
     }
 

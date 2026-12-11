@@ -185,7 +185,7 @@ public sealed class McpProcess : IAsyncDisposable
         var dll = Path.Combine(repo, "src", "SonarMcp.Server", "bin", configuration, tfm, "sonar-mcp.dll");
         if (!File.Exists(dll))
         {
-            throw new FileNotFoundException("sonar-mcp.dll not found – build SonarMcp.sln first or set SONARMCP_EXE.", dll);
+            throw new FileNotFoundException("sonar-mcp.dll not found – build SonarMcp.slnx first or set SONARMCP_EXE.", dll);
         }
 
         return ("dotnet", [dll]);

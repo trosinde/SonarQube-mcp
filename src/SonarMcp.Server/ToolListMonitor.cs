@@ -1,5 +1,4 @@
 using SonarMcp.Core;
-using SonarMcp.Core.Permissions;
 using SonarMcp.Core.Tools;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

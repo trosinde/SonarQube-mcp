@@ -1,7 +1,6 @@
 using SonarMcp.Core;
 using SonarMcp.Core.Instances;
 using SonarMcp.Core.Permissions;
-using SonarMcp.Core.Sonar;
 
 namespace SonarMcp.Server;
 
@@ -27,7 +26,7 @@ internal static class InstanceCommand
         """;
 
     public static async Task<int> RunAsync(string[] args, InstanceStore store, ServerSettings settings, TextReader input, TextWriter output, TextWriter error,
-        Func<HttpMessageHandler>? handler = null, TimeProvider? time = null, CancellationToken ct = default, PermissionStore? permissions = null)
+        Func<HttpMessageHandler>? handler = null, TimeProvider? time = null, PermissionStore? permissions = null, CancellationToken ct = default)
     {
         var rest = args.SkipWhile(a => a != "instance").Skip(1).ToList();
         var verb = rest.FirstOrDefault();

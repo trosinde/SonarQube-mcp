@@ -45,7 +45,7 @@ public sealed class Simulator : IAsyncDisposable
 
     public SimData Data { get; }
 
-    public FaultQueue Faults { get; } = new();
+    public FaultSchedule Faults { get; } = new();
 
     /// <summary>http://127.0.0.1:port/ – with trailing slash.</summary>
     public Uri BaseUrl { get; private set; } = new("http://127.0.0.1/");
