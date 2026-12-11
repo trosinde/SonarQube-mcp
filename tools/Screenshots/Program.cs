@@ -264,7 +264,7 @@ public static class Program
         throw new TimeoutException($"Screenshot fixture: {what} did not appear.");
     }
 
-    private static BitmapSource Render(FrameworkElement element, (FrameworkElement Visual, Point At)? overlay)
+    private static RenderTargetBitmap Render(FrameworkElement element, (FrameworkElement Visual, Point At)? overlay)
     {
         element.UpdateLayout();
         var size = new Size(element.ActualWidth, element.ActualHeight);
@@ -285,7 +285,7 @@ public static class Program
         return Bitmap(visual, size);
     }
 
-    private static BitmapSource SideBySide(FrameworkElement left, FrameworkElement right)
+    private static RenderTargetBitmap SideBySide(FrameworkElement left, FrameworkElement right)
     {
         left.UpdateLayout();
         right.UpdateLayout();
