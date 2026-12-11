@@ -1,5 +1,7 @@
 name: Release
 
+# Last gate before publishing: SBOM of the release build, dependency scan (fails on high/critical), SBOM as asset.
+
 on:
   push:
     tags: ['v*.*.*']
@@ -92,6 +94,41 @@ jobs:
         run: |
           if ($env:PFX_PATH) { Remove-Item $env:PFX_PATH -Force -ErrorAction SilentlyContinue }
 
+      # SCA as the final check (capability security-scanning): SBOM of the shipped projects from this release build,
+      # Grype scan that fails on high or critical, then the SBOM becomes the release asset
+      # SonarMcp-<version>-sbom.cdx.json and is added to SHA256SUMS.txt.
+      - name: SBOM (CycloneDX)
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          dotnet tool install --global CycloneDX --version 6.3.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Build-Release.ps1 restored and published the projects; the SBOM reads exactly that restore.
+          dotnet-CycloneDX build/sbom.slnf --disable-package-restore `
+            --output artifacts/sbom --filename sbom.cdx.json --output-format Json --spec-version 1.6 `
+            --set-name SonarMcp --set-version $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path artifacts/sbom/sbom.cdx.json)) { throw 'SBOM missing: artifacts/sbom/sbom.cdx.json' }
+
+      - name: Scan SBOM (Grype, fails on high or critical)
+        uses: anchore/scan-action@v7.4.3
+        with:
+          sbom: artifacts/sbom/sbom.cdx.json
+          fail-build: true
+          severity-cutoff: high
+          output-format: table
+
+      - name: Add SBOM to the release assets
+        shell: pwsh
+        run: |
+          $name = "SonarMcp-$($env:TAG.TrimStart('v'))-sbom.cdx.json"
+          Copy-Item artifacts/sbom/sbom.cdx.json (Join-Path artifacts/release $name)
+          # SHA256SUMS.txt: '<sha256>  <name>' per line, sorted by name (same format as Build-Release.ps1).
+          $sumsFile = 'artifacts/release/SHA256SUMS.txt'
+          $hash = (Get-FileHash (Join-Path artifacts/release $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lines = @(Get-Content $sumsFile | Where-Object { $_ -and -not $_.EndsWith("  $name") }) + "$hash  $name"
+          $lines | Sort-Object { $_.Substring(66) } | Set-Content $sumsFile -Encoding ascii
+
       - name: Create GitHub release
         shell: pwsh
         env:
@@ -106,6 +143,7 @@ jobs:
             'portable zip SonarMcp-<v>-portable.zip' = '^SonarMcp-.+-portable\.zip$'
             'manual SonarMcp-Manual-<v>.pdf'    = '^SonarMcp-Manual-.+\.pdf$'
             'checksums SHA256SUMS.txt'           = '^SHA256SUMS\.txt$'
+            'SBOM SonarMcp-<v>-sbom.cdx.json'  = '^SonarMcp-.+-sbom\.cdx\.json$'
             'full package *-full.nupkg'          = '-full\.nupkg$'
             'RELEASES'                           = '^RELEASES$'
             'releases.win.json'                  = '^releases\.win\.json$'

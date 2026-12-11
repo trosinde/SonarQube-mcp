@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "../SonarMcp.sln",
+    "projects": [
+      "src/SonarMcp.Server/SonarMcp.Server.csproj",
+      "src/SonarMcp.Manager/SonarMcp.Manager.csproj"
+    ]
+  }
+}

@@ -1,0 +1,195 @@
+name: Security
+
+# SAST and SCA (capability security-scanning, OpenSpec change add-security-scanning). Same jobs and check names in
+# every MCP server (AzDO, SonarQube, Polarion, Outlook, Intranet, DTrack).
+# - CodeQL (C#): static analysis without a build (build-mode none), results under Security > Code scanning.
+# - SCA (dependencies): CycloneDX SBOM of the shipped projects (build/sbom.slnf), Grype scan, fails on vulnerabilities
+#   of severity high or critical; the SBOM is uploaded as artifact "sbom".
+# The same SCA gate runs in release.yml as the last check before publishing and attaches the SBOM to the release.
+# Neither check is required by the ruleset yet; the owner may add them later.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, so new advisories for unchanged dependencies and new CodeQL queries are found without a push.
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  # Only superseded PR runs are cancelled; every run on main finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  CYCLONEDX_VERSION: '6.3.2'
+
+jobs:
+  codeql:
+    name: CodeQL (C#)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # build-mode none: CodeQL reads the C# sources directly, so the WPF projects need no Windows build.
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: none
+          queries: security-and-quality
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:csharp
+          output: sarif-results
+
+      # Counts per rule in the job summary; the alerts themselves are triaged under Security > Code scanning.
+      - name: Summary of CodeQL results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(sarif-results/*.sarif)
+          [ ${#files[@]} -gt 0 ] || { echo "No SARIF file."; exit 0; }
+          # Rule id -> security-severity (CodeQL keeps the rules in the query pack extensions).
+          SEV='.runs[] | ([.tool.driver, (.tool.extensions // [])[]] | map(.rules // []) | (add // [])
+            | map(select(.properties["security-severity"] != null) | {key: .id, value: .properties["security-severity"]})
+            | from_entries) as $sev'
+          {
+            echo "### CodeQL (C#): $(jq -s '[.[].runs[].results[]] | length' "${files[@]}") results"
+            echo '```'
+            jq -r "$SEV"' | .results[] | "\(.level // "warning") security-severity=\($sev[.ruleId] // "-") \(.ruleId)"' \
+              "${files[@]}" | sort | uniq -c | sort -rn
+            echo '```'
+            echo "Security results (with security-severity):"
+            echo '```'
+            jq -r "$SEV"' | .results[] | select($sev[.ruleId] != null)
+              | "\($sev[.ruleId]) \(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"' \
+              "${files[@]}" | sort -rn
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  sca:
+    name: SCA (dependencies)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # EnableWindowsTargeting lets the WPF projects restore on Linux (no build needed for the SBOM).
+      - name: Restore
+        run: dotnet restore SonarMcp.sln -p:EnableWindowsTargeting=true
+
+      - name: SBOM (CycloneDX)
+        run: |
+          dotnet tool install --global CycloneDX --version "$CYCLONEDX_VERSION"
+          dotnet-CycloneDX build/sbom.slnf --disable-package-restore \
+            --output artifacts/sbom --filename sbom.cdx.json --output-format Json --spec-version 1.6 \
+            --set-name SonarMcp --set-version "0.0.0-${GITHUB_SHA::7}"
+          test -s artifacts/sbom/sbom.cdx.json
+          echo "Components in the SBOM:"
+          jq -r '.components[] | "  \(.name) \(.version)"' artifacts/sbom/sbom.cdx.json | sort
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: artifacts/sbom/sbom.cdx.json
+          if-no-files-found: error
+
+      # The gate: any known vulnerability of severity high or critical fails the job and lists it in the log.
+      - name: Scan SBOM (Grype, fails on high or critical)
+        uses: anchore/scan-action@v7.4.3
+        with:
+          sbom: artifacts/sbom/sbom.cdx.json
+          fail-build: true
+          severity-cutoff: high
+          output-format: table
+
+  # TEMPORARY (removed before review): runs the release SBOM steps of release.yml on Windows.
+  release-sca-dry-run:
+    name: Release SCA dry run (temporary)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: v0.0.0-test
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore and publish like Build-Release.ps1
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          dotnet restore SonarMcp.sln
+          dotnet publish src/SonarMcp.Server/SonarMcp.Server.csproj -c Release -r win-x64 --self-contained true -p:Version=0.0.0-test -o artifacts/pack
+          dotnet publish src/SonarMcp.Manager/SonarMcp.Manager.csproj -c Release -r win-x64 --self-contained true -p:Version=0.0.0-test -o artifacts/pack
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          Set-Content artifacts/release/x.txt 'x'
+          $h = (Get-FileHash artifacts/release/x.txt -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content artifacts/release/SHA256SUMS.txt "$h  x.txt" -Encoding ascii
+
+      # SCA as the final check (capability security-scanning): SBOM of the shipped projects from this release build,
+      # Grype scan that fails on high or critical, then the SBOM becomes the release asset
+      # SonarMcp-<version>-sbom.cdx.json and is added to SHA256SUMS.txt.
+      - name: SBOM (CycloneDX)
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          dotnet tool install --global CycloneDX --version 6.3.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Build-Release.ps1 restored and published the projects; the SBOM reads exactly that restore.
+          dotnet-CycloneDX build/sbom.slnf --disable-package-restore `
+            --output artifacts/sbom --filename sbom.cdx.json --output-format Json --spec-version 1.6 `
+            --set-name SonarMcp --set-version $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path artifacts/sbom/sbom.cdx.json)) { throw 'SBOM missing: artifacts/sbom/sbom.cdx.json' }
+
+      - name: Scan SBOM (Grype, fails on high or critical)
+        uses: anchore/scan-action@v7.4.3
+        with:
+          sbom: artifacts/sbom/sbom.cdx.json
+          fail-build: true
+          severity-cutoff: high
+          output-format: table
+
+      - name: Add SBOM to the release assets
+        shell: pwsh
+        run: |
+          $name = "SonarMcp-$($env:TAG.TrimStart('v'))-sbom.cdx.json"
+          Copy-Item artifacts/sbom/sbom.cdx.json (Join-Path artifacts/release $name)
+          # SHA256SUMS.txt: '<sha256>  <name>' per line, sorted by name (same format as Build-Release.ps1).
+          $sumsFile = 'artifacts/release/SHA256SUMS.txt'
+          $hash = (Get-FileHash (Join-Path artifacts/release $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lines = @(Get-Content $sumsFile | Where-Object { $_ -and -not $_.EndsWith("  $name") }) + "$hash  $name"
+          $lines | Sort-Object { $_.Substring(66) } | Set-Content $sumsFile -Encoding ascii
+
+      - name: Show result
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts/release | Format-Table Name, Length
+          Get-Content artifacts/release/SHA256SUMS.txt
+          $names = @(Get-ChildItem artifacts/release -File | ForEach-Object Name)
+          if (-not ($names -cmatch '^SonarMcp-.+-sbom\.cdx\.json$')) { throw 'SBOM asset missing' }
+          $filter = '\.(nupkg|json)$'
+          if (-not ($names | Where-Object { $_ -cmatch $filter })) { throw 'SBOM not matched by the asset filter' }
+          $sbom = Get-Content (Get-ChildItem artifacts/release -Filter '*-sbom.cdx.json').FullName -Raw | ConvertFrom-Json
+          "metadata: $($sbom.metadata.component.name) $($sbom.metadata.component.version), components: $($sbom.components.Count)"
