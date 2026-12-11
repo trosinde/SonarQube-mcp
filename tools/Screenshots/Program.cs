@@ -168,7 +168,7 @@ public static class Program
         // Tools & permissions with the approval window in front: the README picture for "you decide".
         vm.Navigate("tools", null);
         await SettleAsync();
-        var request = fx.Context.Host.PendingApprovals.First();
+        var request = fx.Context.Host.PendingApprovals[0];
         var approvalVm = new ApprovalViewModel(request, fx.Context.SafePermissions(), fx.ProdId);
         var approval = new ApprovalWindow(approvalVm) { ShowActivated = false, ShowInTaskbar = false, Left = -20000, Top = -20000 };
         approval.Show();
@@ -313,7 +313,7 @@ public static class Program
         (element as Control)?.Background ?? (element as Panel)?.Background ?? (element as Border)?.Background
         ?? (Window.GetWindow(element)?.Background) ?? Brushes.White;
 
-    private static BitmapSource Bitmap(Visual visual, Size size)
+    private static RenderTargetBitmap Bitmap(Visual visual, Size size)
     {
         var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * Scale), (int)Math.Ceiling(size.Height * Scale), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
         bmp.Render(visual);

@@ -109,8 +109,8 @@ public sealed class ClientsViewModel : ObservableObject
             card.Warning = state.Problem;
         }
 
-        var instance = _ctx.SafeInstances().FirstOrDefault(i => i.IsDefault) ?? _ctx.SafeInstances().FirstOrDefault();
-        var project = instance is null ? null : _ctx.Projects.Known(instance.Id)?.FirstOrDefault()?.Key;
+        var instance = _ctx.SafeInstances().FirstOrDefault(i => i.IsDefault) ?? (_ctx.SafeInstances() is { Count: > 0 } all ? all[0] : null);
+        var project = instance is null ? null : _ctx.Projects.Known(instance.Id) is { Count: > 0 } known ? known[0].Key : null;
         TryIt.Clear();
         foreach (var q in ClientSetupService.TryIt(instance?.Name, project))
         {

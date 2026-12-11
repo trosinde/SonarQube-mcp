@@ -41,3 +41,27 @@ dotnet_diagnostic.IDE0005.severity = warning
 dotnet_diagnostic.CA1707.severity = none
 # Inline arrays in test arguments are clearer than static fields
 dotnet_diagnostic.CA1861.severity = none
+
+# ---- Suppressions (change align-with-mcp-family, design S2). Each one with its reason. ----
+
+[*.cs]
+# CA1716: the code base is C# only; member names that are keywords in Visual Basic (Error, Get, Set, To) do no harm.
+dotnet_diagnostic.CA1716.severity = none
+
+[src/SonarMcp.Core/Tools/ToolDefinition.cs]
+# CA1720: ToolArgs.String and ToolArgs.Int are named after the JSON types they read and are used by every tool.
+dotnet_diagnostic.CA1720.severity = none
+
+[{src/SonarMcp.Core/Ipc/IpcProtocol.cs,src/SonarMcp.Core/Sonar/SonarHttp.cs,src/SonarMcp.Core/Sonar/SonarSession.cs}]
+# CA1001: IpcWriter, SonarHttp and SonarSessionFactory live as long as the process (one per pipe connection or
+# instance); their SemaphoreSlim never creates a wait handle and the HttpClient is reused on purpose.
+dotnet_diagnostic.CA1001.severity = none
+
+[src/SonarMcp.Manager/App.xaml.cs]
+# CA1001: a WPF Application is not disposed; App releases tray, single-instance mutex and host when it exits.
+dotnet_diagnostic.CA1001.severity = none
+
+[{src/SonarMcp.Manager.Core/ViewModels/**.cs,src/SonarMcp.Manager.Core/Clients/ClientSetup.cs}]
+# CA1822: WPF bindings ({Binding IntroText}) only see instance properties; ClientSetup keeps Add/Remove as a pair
+# of instance methods used as method groups by the Clients page.
+dotnet_diagnostic.CA1822.severity = none

@@ -201,7 +201,7 @@ internal static class WriteTools
             await Scope.EnsureRefAsync(inv, selection.Projects[0].Key, branch, pr).ConfigureAwait(false);
         }
 
-        IReadOnlyList<IReadOnlyList<string>> chunks = selection.IsAll && branch is null && pr is null
+        List<IReadOnlyList<string>> chunks = selection.IsAll && branch is null && pr is null
             ? [[]]
             : selection.Projects.Select(p => p.Key).Chunk(FindingTools.ProjectChunk).Select(c => (IReadOnlyList<string>)c).ToList();
         var allowed = selection.Projects.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);

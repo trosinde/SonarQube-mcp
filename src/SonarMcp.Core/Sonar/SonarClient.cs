@@ -57,9 +57,9 @@ public sealed partial class SonarClient(SonarHttp http, ServerCapabilities capab
         return result;
     }
 
-    public async Task<IssuePage> SearchIssuesAsync(IssueQuery q, CancellationToken ct)
+    public async Task<IssuePage> SearchIssuesAsync(IssueQuery query, CancellationToken ct)
     {
-        var json = await http.GetJsonAsync("api/issues/search", IssueParameters(q, Capabilities), ct).ConfigureAwait(false);
+        var json = await http.GetJsonAsync("api/issues/search", IssueParameters(query, Capabilities), ct).ConfigureAwait(false);
         var issues = Array(json["issues"]).Select(i => ParseIssue(i!, Capabilities)).ToList();
         var facets = new Dictionary<FacetKind, IReadOnlyList<FacetValue>>();
         foreach (var f in Array(json["facets"]))

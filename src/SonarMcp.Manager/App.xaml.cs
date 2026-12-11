@@ -208,7 +208,7 @@ public partial class App : Application
         }
 
         var pending = _host.PendingApprovals;
-        var request = pending.FirstOrDefault(r => r.RequestId == requestId) ?? pending.FirstOrDefault();
+        var request = pending.FirstOrDefault(r => r.RequestId == requestId) ?? (pending.Count > 0 ? pending[0] : null);
         if (request is not null)
         {
             ShowApproval(request);

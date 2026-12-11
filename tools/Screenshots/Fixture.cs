@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Windows.Threading;
 using SonarMcp.Core;
 using SonarMcp.Core.Audit;

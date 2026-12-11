@@ -17,7 +17,7 @@ public enum FaultKind
 public sealed record Fault(FaultKind Kind, string PathContains = "", int Count = 1, int RetryAfterSeconds = 1, int DelayMilliseconds = 0);
 
 /// <summary>Faults on demand, in-process (<see cref="Enqueue"/>) or over POST /_sim/faults.</summary>
-public sealed class FaultQueue
+public sealed class FaultSchedule
 {
     private readonly ConcurrentQueue<Fault> _queue = new();
     private readonly Lock _lock = new();
