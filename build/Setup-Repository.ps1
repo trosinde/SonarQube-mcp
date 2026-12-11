@@ -1,191 +1,162 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  Change 0 "setup-repository": configures trosinde/SonarQube-mcp like trosinde/AzDO-mcp.
-
+  Brings the GitHub repository to the desired state of capability repository-setup (OpenSpec change align-with-mcp-family) and proves it.
 .DESCRIPTION
-  Runs once and can be repeated. Uses gh with your login. Sets repository options, security
-  features and the ruleset "main protection", creates a new self-signed code signing certificate
-  (CN=SonarQube MCP Manager) unless one exists, stores it as Actions secrets and writes the public
-  part to build/signing/SonarMcp.cer. At the end every setting is read back and differences are reported.
-
-  Secrets never appear on the command line, in the log or in the repository.
-
-.PARAMETER Repo
-  owner/name, default trosinde/SonarQube-mcp.
-
-.PARAMETER SkipCertificate
-  Do not create or upload the signing certificate.
-
-.PARAMETER VerifyOnly
-  Only read back and compare.
+  Applies repository settings, security features, Actions settings and the ruleset "main protection",
+  creates the code signing certificate and the signing secrets (any system), then runs the audit
+  (Test-RepositorySetup.ps1). Idempotent: safe to run again.
+  Exit codes: 0 everything matches, 1 deviations or a failed signing step.
+.PARAMETER SkipSigning
+  Apply and audit the GitHub settings only.
+.PARAMETER SigningOnly
+  Create or reuse the certificate and set the secrets only.
+.PARAMETER RenewCertificate
+  Create a new certificate and overwrite the secrets even if both already exist.
+.EXAMPLE
+  pwsh ./build/Setup-Repository.ps1 -WhatIf
+  pwsh ./build/Setup-Repository.ps1 -SkipSigning
+  pwsh ./build/Setup-Repository.ps1 -SigningOnly
 #>
-[CmdletBinding()]
+[CmdletBinding(SupportsShouldProcess)]
 param(
-    [string] $Repo = 'trosinde/SonarQube-mcp',
-    [switch] $SkipCertificate,
-    [switch] $VerifyOnly
+    [string] $Repository = 'trosinde/SonarQube-mcp',
+    [switch] $SkipSigning,
+    [switch] $SigningOnly,
+    [switch] $RenewCertificate
 )
 
 $ErrorActionPreference = 'Stop'
-Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'RepositoryState.ps1')
+. (Join-Path $PSScriptRoot 'Test-RepositorySetup.ps1') -Repository $Repository
 
-function Invoke-Gh {
-    param([string] $Method, [string] $Path, [object] $Body)
-    $ghArgs = @('api', '-X', $Method, $Path, '-H', 'Accept: application/vnd.github+json')
-    if ($null -ne $Body) {
-        $json = $Body | ConvertTo-Json -Depth 20 -Compress
-        $out = $json | gh @ghArgs --input - 2>&1
+$CertSubject = 'CN=SonarQube MCP Manager'
+$CerPath = Join-Path $PSScriptRoot 'signing/SonarMcp.cer'
+$SecretNames = 'SIGNING_PFX_BASE64', 'SIGNING_PFX_PASSWORD'
+
+if ($SkipSigning -and $SigningOnly) { throw 'Use either -SkipSigning or -SigningOnly, not both.' }
+
+function Set-GhState {
+    param([string] $What, [string] $Path, [string] $Method, [object] $Body)
+    if ($PSCmdlet.ShouldProcess("$Repository", $What)) {
+        Invoke-GhApi -Path $Path -Method $Method -Body $Body | Out-Null
+        Write-Host "Applied: $What"
+    }
+}
+
+function Set-GitHubSettings {
+    $body = [ordered]@{}
+    foreach ($k in $script:DesiredRepo.Keys) { if ($k -ne 'visibility') { $body[$k] = $script:DesiredRepo[$k] } }
+    $body.visibility = $script:DesiredRepo.visibility
+    Set-GhState 'repository settings' "repos/$Repository" PATCH $body
+
+    # Dependabot security updates need vulnerability alerts first.
+    Set-GhState 'vulnerability alerts' "repos/$Repository/vulnerability-alerts" PUT $null
+    $sec = [ordered]@{}
+    foreach ($k in $script:DesiredSecurity.Keys) { $sec[$k] = @{ status = $script:DesiredSecurity[$k] } }
+    Set-GhState 'security features' "repos/$Repository" PATCH ([ordered]@{ security_and_analysis = $sec })
+    Set-GhState 'private vulnerability reporting' "repos/$Repository/private-vulnerability-reporting" PUT $null
+
+    Set-GhState 'Actions permissions' "repos/$Repository/actions/permissions" PUT $script:DesiredActions
+    Set-GhState 'Actions workflow token' "repos/$Repository/actions/permissions/workflow" PUT $script:DesiredWorkflow
+    try {
+        Set-GhState 'fork pull request approval' "repos/$Repository/actions/permissions/fork-pr-contributor-approval" PUT @{ approval_policy = $script:DesiredForkApproval }
+    } catch {
+        Write-Warning "Could not set fork pull request approval ($($_.Exception.Message)). Set it manually: Settings > Actions > General > 'Approval for running fork pull request workflows from contributors' > 'Require approval for first-time contributors'."
+    }
+
+    $existing = @(Invoke-GhApi "repos/$Repository/rulesets?includes_parents=false" | Where-Object { $_.name -eq $script:RulesetName })
+    if ($existing.Count -gt 1) {
+        throw "Found $($existing.Count) rulesets named '$($script:RulesetName)'. Remove the extra ones manually, then run again."
+    }
+    if ($existing.Count -eq 1) {
+        Set-GhState "update ruleset '$($script:RulesetName)'" "repos/$Repository/rulesets/$($existing[0].id)" PUT $script:DesiredRuleset
     } else {
-        $out = gh @ghArgs 2>&1
+        Set-GhState "create ruleset '$($script:RulesetName)'" "repos/$Repository/rulesets" POST $script:DesiredRuleset
     }
-    if ($LASTEXITCODE -ne 0) { throw "gh api $Method $Path failed: $out" }
-    if ($out) { return ($out | Out-String | ConvertFrom-Json -Depth 20) }
 }
 
-$ruleset = @{
-    name        = 'main protection'
-    target      = 'branch'
-    enforcement = 'active'
-    conditions  = @{ ref_name = @{ include = @('~DEFAULT_BRANCH', 'refs/heads/main'); exclude = @() } }
-    bypass_actors = @(@{ actor_id = 5; actor_type = 'RepositoryRole'; bypass_mode = 'pull_request' })
-    rules = @(
-        @{ type = 'deletion' },
-        @{ type = 'non_fast_forward' },
-        @{ type = 'pull_request'; parameters = @{
-            # Single maintainer: no second reviewer. The owner reviews the PR and merges it;
-            # the required checks below still have to pass.
-            required_approving_review_count   = 0
-            dismiss_stale_reviews_on_push     = $false
-            require_last_push_approval        = $false
-            required_review_thread_resolution = $true
-            require_code_owner_review         = $false
-            allowed_merge_methods             = @('squash')
-        } },
-        @{ type = 'required_status_checks'; parameters = @{
-            strict_required_status_checks_policy = $false
-            required_status_checks = @(
-                @{ context = 'Build and test (Windows)' },
-                @{ context = 'OpenSpec validate' }
-            )
-        } }
-    )
-}
+# Design S5: certificate built in memory with .NET, same on Windows, Linux and macOS.
+# The private key leaves the process only through the two secrets (stdin of gh).
+function Set-SigningCertificate {
+    $secrets = @(& gh secret list -R $Repository --json name --jq '.[].name' 2>$null)
+    $haveSecrets = @($SecretNames | Where-Object { $_ -in $secrets }).Count -eq $SecretNames.Count
 
-if (-not $VerifyOnly) {
-    Write-Host "Repository options for $Repo"
-    Invoke-Gh PATCH "repos/$Repo" @{
-        visibility             = 'public'
-        has_issues             = $true
-        has_wiki               = $false
-        has_projects           = $false
-        has_discussions        = $false
-        allow_squash_merge     = $true
-        allow_merge_commit     = $false
-        allow_rebase_merge     = $false
-        allow_auto_merge       = $false
-        delete_branch_on_merge = $true
-        security_and_analysis  = @{
-            secret_scanning                 = @{ status = 'enabled' }
-            secret_scanning_push_protection = @{ status = 'enabled' }
+    if ($haveSecrets -and -not $RenewCertificate) {
+        if (-not (Test-Path $CerPath)) {
+            Write-Host 'Signing secrets exist but build/signing/SonarMcp.cer is missing – pass -RenewCertificate'
+            return $false
         }
-    } | Out-Null
-
-    Write-Host 'Security features'
-    Invoke-Gh PUT "repos/$Repo/vulnerability-alerts" $null | Out-Null
-    Invoke-Gh PUT "repos/$Repo/automated-security-fixes" $null | Out-Null
-    Invoke-Gh PUT "repos/$Repo/private-vulnerability-reporting" $null | Out-Null
-
-    Write-Host "Ruleset '$($ruleset.name)'"
-    $existing = @(Invoke-Gh GET "repos/$Repo/rulesets" $null) | Where-Object { $_.name -eq $ruleset.name }
-    if ($existing) {
-        Invoke-Gh PUT "repos/$Repo/rulesets/$($existing[0].id)" $ruleset | Out-Null
-    } else {
-        Invoke-Gh POST "repos/$Repo/rulesets" $ruleset | Out-Null
-    }
-
-    if (-not $SkipCertificate) {
-        $subject = 'CN=SonarQube MCP Manager'
-        $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $subject -and $_.NotAfter -gt (Get-Date).AddDays(30) } | Select-Object -First 1
-        if (-not $cert) {
-            Write-Host "Creating certificate $subject (RSA 3072, 3 years)"
-            $cert = New-SelfSignedCertificate -Subject $subject -Type CodeSigningCert -CertStoreLocation Cert:\CurrentUser\My `
-                -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy Exportable -NotAfter (Get-Date).AddYears(3)
-        } else {
-            Write-Host "Using existing certificate $($cert.Thumbprint)"
+        $pub = [Security.Cryptography.X509Certificates.X509Certificate2]::new($CerPath)
+        if ($pub.NotAfter -gt (Get-Date)) {
+            Write-Host "Signing certificate: reused $($pub.Thumbprint) (valid until $($pub.NotAfter.ToString('yyyy-MM-dd'))); secrets unchanged."
+            return $true
         }
+        Write-Host "Signing certificate $($pub.Thumbprint) expired on $($pub.NotAfter.ToString('yyyy-MM-dd')) – creating a new one."
+    }
+    if (-not $PSCmdlet.ShouldProcess($Repository, "create certificate '$CertSubject' and set $($SecretNames -join ', ')")) { return $true }
 
-        $pfx = Join-Path ([IO.Path]::GetTempPath()) ("sonarmcp-" + [guid]::NewGuid().ToString('N') + '.pfx')
-        try {
-            $bytes = [byte[]]::new(32)
-            [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-            $plain = [Convert]::ToBase64String($bytes)
-            $secure = ConvertTo-SecureString $plain -AsPlainText -Force
-            Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $secure | Out-Null
-            # Secrets via stdin: never on the command line or in the log.
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($pfx)) | gh secret set SIGNING_PFX_BASE64 --repo $Repo
-            if ($LASTEXITCODE -ne 0) { throw 'gh secret set SIGNING_PFX_BASE64 failed' }
-            $plain | gh secret set SIGNING_PFX_PASSWORD --repo $Repo
-            if ($LASTEXITCODE -ne 0) { throw 'gh secret set SIGNING_PFX_PASSWORD failed' }
-        } finally {
-            if (Test-Path $pfx) { Remove-Item $pfx -Force }
-            $plain = $null
-        }
+    $cert = New-CodeSigningCertificate
+    $password = $null; $pfxBase64 = $null; $pfx = $null
+    try {
+        $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+        $pfx = $cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Pkcs12, $password)
+        $pfxBase64 = [Convert]::ToBase64String($pfx)
+        # Secrets only via stdin, never as command-line arguments, files or output.
+        $pfxBase64 | & gh secret set SIGNING_PFX_BASE64 -R $Repository | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'gh secret set SIGNING_PFX_BASE64 failed.' }
+        $password | & gh secret set SIGNING_PFX_PASSWORD -R $Repository | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'gh secret set SIGNING_PFX_PASSWORD failed.' }
+    } finally {
+        if ($pfx) { [Array]::Clear($pfx, 0, $pfx.Length) }
+        $password = $null; $pfxBase64 = $null
+    }
 
-        $cer = Join-Path $PSScriptRoot 'signing/SonarMcp.cer'
-        New-Item -ItemType Directory -Force (Split-Path $cer) | Out-Null
-        Export-Certificate -Cert $cert -FilePath $cer -Type CERT | Out-Null
-        Write-Host "Public certificate written to $cer – commit it and put this thumbprint into SECURITY.md and the manual:"
-        Write-Host "  $($cert.Thumbprint)"
+    New-Item -ItemType Directory -Force -Path (Split-Path $CerPath) | Out-Null
+    [IO.File]::WriteAllBytes($CerPath, $cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+    Write-Host "Signing certificate: created $($cert.Thumbprint) (valid until $($cert.NotAfter.ToString('yyyy-MM-dd'))); secrets set."
+    Write-Host "Public certificate written to $CerPath"
+    Write-Host 'Next: commit build/signing/SonarMcp.cer and add the thumbprint to SECURITY.md.'
+    $cert.Dispose()
+    return $true
+}
+
+# Self-signed code signing certificate, RSA 3072, SHA-256, 3 years; never stored in a certificate store.
+function New-CodeSigningCertificate {
+    $rsa = [Security.Cryptography.RSA]::Create(3072)
+    try {
+        $req = [Security.Cryptography.X509Certificates.CertificateRequest]::new(
+            $CertSubject, $rsa, [Security.Cryptography.HashAlgorithmName]::SHA256,
+            [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $req.CertificateExtensions.Add([Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($false, $false, 0, $true))
+        $req.CertificateExtensions.Add([Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new(
+            [Security.Cryptography.X509Certificates.X509KeyUsageFlags]::DigitalSignature, $true))
+        $eku = [Security.Cryptography.OidCollection]::new()
+        $eku.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3', 'Code Signing')) | Out-Null
+        $req.CertificateExtensions.Add([Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new($eku, $false))
+        $req.CertificateExtensions.Add([Security.Cryptography.X509Certificates.X509SubjectKeyIdentifierExtension]::new($req.PublicKey, $false))
+        $now = [DateTimeOffset]::UtcNow
+        return $req.CreateSelfSigned($now.AddMinutes(-5), $now.AddYears(3))
+    } finally {
+        $rsa.Dispose()
     }
 }
 
-# ---- read back and compare ------------------------------------------------------------------
-$diffs = [Collections.Generic.List[string]]::new()
-function Expect([string] $what, $actual, $expected) {
-    if ("$actual" -ne "$expected") { $diffs.Add("$what is '$actual', expected '$expected'") }
-}
+Assert-Gh
+Write-Host "Setup of $Repository"
+$signingFailed = $false
 
-$r = Invoke-Gh GET "repos/$Repo" $null
-Expect 'visibility' $r.visibility 'public'
-Expect 'has_issues' $r.has_issues $true
-Expect 'has_wiki' $r.has_wiki $false
-Expect 'has_projects' $r.has_projects $false
-Expect 'has_discussions' $r.has_discussions $false
-Expect 'allow_squash_merge' $r.allow_squash_merge $true
-Expect 'allow_merge_commit' $r.allow_merge_commit $false
-Expect 'allow_rebase_merge' $r.allow_rebase_merge $false
-Expect 'allow_auto_merge' $r.allow_auto_merge $false
-Expect 'delete_branch_on_merge' $r.delete_branch_on_merge $true
-Expect 'secret_scanning' $r.security_and_analysis.secret_scanning.status 'enabled'
-Expect 'secret_scanning_push_protection' $r.security_and_analysis.secret_scanning_push_protection.status 'enabled'
+if (-not $SigningOnly) { Set-GitHubSettings }
+if (-not $SkipSigning) { $signingFailed = -not (Set-SigningCertificate) }
 
-$fixes = Invoke-Gh GET "repos/$Repo/automated-security-fixes" $null
-Expect 'automated security fixes' $fixes.enabled $true
-$pvr = Invoke-Gh GET "repos/$Repo/private-vulnerability-reporting" $null
-Expect 'private vulnerability reporting' $pvr.enabled $true
-
-$rs = @(Invoke-Gh GET "repos/$Repo/rulesets" $null) | Where-Object { $_.name -eq 'main protection' }
-if (-not $rs) {
-    $diffs.Add("ruleset 'main protection' missing")
-} else {
-    $full = Invoke-Gh GET "repos/$Repo/rulesets/$($rs[0].id)" $null
-    Expect 'ruleset enforcement' $full.enforcement 'active'
-    $types = ($full.rules | ForEach-Object type | Sort-Object) -join ','
-    Expect 'ruleset rules' $types 'deletion,non_fast_forward,pull_request,required_status_checks'
-    $checks = (($full.rules | Where-Object type -eq 'required_status_checks').parameters.required_status_checks | ForEach-Object context | Sort-Object) -join ','
-    Expect 'required checks' $checks 'Build and test (Windows),OpenSpec validate'
-}
-
-if (-not $SkipCertificate) {
-    $secrets = (gh secret list --repo $Repo --json name | ConvertFrom-Json).name
-    foreach ($s in 'SIGNING_PFX_BASE64', 'SIGNING_PFX_PASSWORD') {
-        if ($secrets -notcontains $s) { $diffs.Add("secret $s missing") }
+Write-Host ''
+$diff = Write-RepositoryAudit (Get-RepositoryAudit $Repository)
+if (-not $SkipSigning -and -not $WhatIfPreference) {
+    $secrets = @(& gh secret list -R $Repository --json name --jq '.[].name' 2>$null)
+    foreach ($s in $SecretNames) {
+        if ($s -in $secrets) { Write-Host "OK   secret.$s" }
+        else { $diff++; Write-Host "DIFF secret.$s expected=set actual=<missing>" }
     }
 }
-
-if ($diffs.Count -gt 0) {
-    Write-Warning "Differences:`n  $($diffs -join "`n  ")"
-    exit 1
-}
-Write-Host 'All settings as expected.'
+if ($diff -gt 0 -or $signingFailed) { exit 1 }
+exit 0
