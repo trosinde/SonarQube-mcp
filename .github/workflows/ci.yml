@@ -1,5 +1,7 @@
 name: CI
 
+# Same jobs and check names as the other MCP servers (AzDO, Outlook, Intranet, Polarion). The ruleset
+# "main protection" (build/RepositoryState.ps1) requires "Build and test (Windows)" and "OpenSpec validate".
 on:
   push:
     branches: [main]
@@ -11,6 +13,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
+  # Only superseded PR runs are cancelled; every run on main finishes.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -23,7 +26,7 @@ jobs:
   build-test:
     name: Build and test (Windows)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -34,20 +37,47 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ env.NUGET_PACKAGES }}
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'Directory.Build.props', '**/global.json') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'Directory.Build.props', 'dotnet-tools.json', '**/global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Check solution
+        shell: pwsh
+        run: |
+          if (-not (Test-Path SonarMcp.slnx)) { throw 'SonarMcp.slnx not found' }
+
       - name: Restore
-        run: dotnet restore SonarMcp.sln
+        run: dotnet restore SonarMcp.slnx
 
       - name: Build
-        run: dotnet build SonarMcp.sln -c Release --no-restore
+        run: dotnet build SonarMcp.slnx -c Release --no-restore
 
+      # Unit and contract tests (SonarMcp.Tests) and the end-to-end tests against the simulator
+      # (SonarMcp.IntegrationTests); RealServerTests skip without a server and run in integration.yml.
       - name: Test
-        run: dotnet run --project tests/SonarMcp.Tests -c Release --no-build -- -result-trx TestResults/SonarMcp.Tests.trx
+        run: >
+          dotnet test --solution SonarMcp.slnx -c Release --no-build
+          --coverage --coverage-output-format cobertura
+          --report-xunit-trx
+          --results-directory TestResults
 
-      - name: End-to-end tests (simulator)
-        run: dotnet run --project tests/SonarMcp.IntegrationTests -c Release --no-build -- -result-trx TestResults/SonarMcp.IntegrationTests.trx
+      # Failed tests as annotations: readable on the run page and via the public API, without log access.
+      - name: Annotate failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+            [xml]$trx = Get-Content $_.FullName -Raw
+            foreach ($r in $trx.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed') {
+              $msg = "$($r.Output.ErrorInfo.Message)" -replace '\r?\n', ' ' -replace '%', '%25'
+              if ($msg.Length -gt 900) { $msg = $msg.Substring(0, 900) + ' ...' }
+              $title = "$($r.testName)" -replace '%', '%25' -replace ',', '%2C' -replace ':', '%3A'
+              Write-Output "::error title=$title::$msg"
+            }
+          }
+
+      - name: Coverage gate (Core >= 80 %)
+        shell: pwsh
+        run: ./build/coverage-gate.ps1 -Results TestResults -Package SonarMcp.Core -Minimum 80
 
       - name: Upload test results
         if: always()
@@ -57,7 +87,20 @@ jobs:
           path: TestResults/
           if-no-files-found: warn
 
+      # The manual must build on every push and pull request (HTML only; the PDF is built by the release).
+      - name: Build manual (HTML)
+        shell: pwsh
+        run: ./build/Build-Manual.ps1 -SkipPdf -OutputDir artifacts/manual
+
+      - name: Upload manual
+        uses: actions/upload-artifact@v7
+        with:
+          name: manual-html
+          path: artifacts/manual/*.html
+          if-no-files-found: error
+
   core-linux:
+    # Core and the tests that need no Windows also build and run under WSL/Linux; licence check.
     name: Core tests (Linux) and licences
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -68,17 +111,20 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Build
-        run: dotnet build SonarMcp.sln -c Release
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'Directory.Build.props', 'dotnet-tools.json', '**/global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
 
-      - name: Test
-        run: dotnet run --project tests/SonarMcp.Tests -c Release --no-build
+      - name: Build (EnableWindowsTargeting)
+        run: dotnet build SonarMcp.slnx -c Release
 
-      - name: End-to-end tests (simulator)
-        run: dotnet run --project tests/SonarMcp.IntegrationTests -c Release --no-build
+      - name: Tests (unit, contract and simulator end to end)
+        run: dotnet test --solution SonarMcp.slnx -c Release --no-build
 
       - name: Licence check (no GPL/AGPL)
-        run: python3 build/check-licenses.py SonarMcp.sln
+        run: python3 build/check-licenses.py SonarMcp.slnx
 
   openspec:
     name: OpenSpec validate
@@ -92,4 +138,4 @@ jobs:
       - name: Validate specs
         env:
           OPENSPEC_TELEMETRY: '0'
-        run: npx --yes @fission-ai/openspec@1.17.0 validate --all --strict
+        run: npx --yes @fission-ai/openspec@1.17.0 validate --all --strict --no-interactive

@@ -5,6 +5,6 @@
 ## Checklist
 
 - [ ] Tests added or adjusted
-- [ ] `dotnet run --project tests/SonarMcp.Tests -c Release` passes locally
+- [ ] `dotnet test --solution SonarMcp.slnx -c Release` passes locally
 - [ ] `openspec validate --all --strict` passes
 - [ ] CI is green (the maintainer only reviews green pull requests)

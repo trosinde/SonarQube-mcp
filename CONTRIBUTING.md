@@ -11,7 +11,7 @@ By contributing you agree that your contribution is licensed under the project's
 2. Make your change and add or adjust tests for it. If behaviour changes, read and update the spec under
    `openspec/` first.
 3. Run the tests locally (.NET SDK as in `global.json`):
-   `dotnet run --project tests/SonarMcp.Tests -c Release`
+   `dotnet test --solution SonarMcp.slnx -c Release`
 4. Check the specs: `openspec validate --all --strict`
 5. Open a pull request against `main`.
 

@@ -1,7 +1,7 @@
 ## 1. Build frame (branch `openspec/align-with-mcp-family`)
 
 - [ ] 1.1 `global.json`: SDK 10.0.403, `rollForward: latestFeature`, test runner Microsoft.Testing.Platform; verify Windows and Linux CI jobs restore with it
-- [ ] 1.2 `SonarMcp.sln` → `SonarMcp.slnx`, update every reference (CI, release, integration, docs, CLAUDE.md, tests); verify `grep -rn "SonarMcp.sln\b"` finds only archived changes and the concept
+- [ ] 1.2 `SonarMcp.sln` → `SonarMcp.slnx`, update every reference (CI, release, integration, docs, CLAUDE.md, tests); verify `grep -rn "SonarMcp.sln\b"` finds only OpenSpec changes and the concept
 - [ ] 1.3 `Directory.Build.props` with the family settings, `.editorconfig`, `.gitattributes` (design S1); verify CI build
 - [ ] 1.4 Fix analyzer findings in a separate commit without behaviour changes (design S2); verify `Build and test (Windows)` green
 

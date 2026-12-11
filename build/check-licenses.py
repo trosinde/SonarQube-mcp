@@ -2,11 +2,11 @@
 """Fails when a NuGet dependency (direct or transitive) is under GPL or AGPL.
 
 Reads `dotnet list package --include-transitive --format json` and the license element of each
-package's .nuspec in the NuGet cache. Usage: python3 build/check-licenses.py SonarMcp.sln
+package's .nuspec in the NuGet cache. Usage: python3 build/check-licenses.py SonarMcp.slnx
 """
 import json, os, re, subprocess, sys
 
-sln = sys.argv[1] if len(sys.argv) > 1 else "SonarMcp.sln"
+sln = sys.argv[1] if len(sys.argv) > 1 else "SonarMcp.slnx"
 out = subprocess.run(["dotnet", "list", sln, "package", "--include-transitive", "--format", "json"],
                      check=True, capture_output=True, text=True).stdout
 data = json.loads(out)

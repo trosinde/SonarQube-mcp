@@ -17,12 +17,12 @@ public sealed class WriteGuardTests
     internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SonarMcp.sln")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SonarMcp.slnx")))
         {
             dir = dir.Parent;
         }
 
-        return dir?.FullName ?? throw new InvalidOperationException("SonarMcp.sln not found above the test output.");
+        return dir?.FullName ?? throw new InvalidOperationException("SonarMcp.slnx not found above the test output.");
     }
 
     /// <summary>Violations in the given source files as "file: word".</summary>

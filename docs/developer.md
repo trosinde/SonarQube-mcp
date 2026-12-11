@@ -44,9 +44,20 @@ binding: the `PasswordBox` hands them to the view model in code-behind.
 ## Build and test
 
 ```bash
-dotnet build SonarMcp.sln
-dotnet run --project tests/SonarMcp.Tests              # unit and contract tests
-dotnet run --project tests/SonarMcp.IntegrationTests   # sonar-mcp over stdio against the simulator
+dotnet build SonarMcp.slnx
+dotnet test --solution SonarMcp.slnx                   # all tests through Microsoft.Testing.Platform
+dotnet test --project tests/SonarMcp.Tests             # unit and contract tests
+dotnet test --project tests/SonarMcp.IntegrationTests  # sonar-mcp over stdio against the simulator
+```
+
+The SDK and the test runner are pinned in `global.json` (SDK 10.0.403, Microsoft.Testing.Platform). The test
+projects are executables, so `dotnet run --project tests/SonarMcp.Tests` with xUnit options still works.
+CI measures the line coverage of `SonarMcp.Core` and fails below the minimum in `ci.yml`
+(`build/coverage-gate.ps1`); locally:
+
+```bash
+dotnet test --solution SonarMcp.slnx --coverage --coverage-output-format cobertura --results-directory TestResults
+pwsh ./build/coverage-gate.ps1 -Results TestResults -Package SonarMcp.Core
 ```
 
 The tests run on Linux and Windows. Test stages (see concept, “Entwicklung und Test ohne Firmeninstanz”):

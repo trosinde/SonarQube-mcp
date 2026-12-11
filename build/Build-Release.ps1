@@ -130,12 +130,12 @@ try {
     New-Item -ItemType Directory -Force $pack, $work, $OutputDir | Out-Null
     $common = @('-c', 'Release', "-p:Version=$Version", '--nologo')
 
-    Invoke-Step 'Restore' { & $dotnet restore SonarMcp.sln --nologo }
-    Invoke-Step 'Build' { & $dotnet build SonarMcp.sln @common --no-restore }
+    Invoke-Step 'Restore' { & $dotnet restore SonarMcp.slnx --nologo }
+    Invoke-Step 'Build' { & $dotnet build SonarMcp.slnx @common --no-restore }
     if ($SkipTests) {
         Write-Warning 'Tests skipped (-SkipTests).'
     } else {
-        Invoke-Step 'Test' { & $dotnet run --project tests/SonarMcp.Tests -c Release --no-build }
+        Invoke-Step 'Test' { & $dotnet test --project tests/SonarMcp.Tests -c Release --no-build }
     }
 
     # Both executables go into one folder; self-contained so no .NET runtime is needed.
