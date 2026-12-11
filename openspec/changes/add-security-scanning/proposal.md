@@ -20,7 +20,7 @@ nothing looks for vulnerable code patterns or known vulnerabilities in NuGet dep
   attached as `SonarMcp-<version>-sbom.cdx.json`, listed in `SHA256SUMS.txt` and checked as a mandatory asset.
 
 Out of scope: making the new checks required in the ruleset (repository setting; the owner may add `CodeQL (C#)` and
-`SCA (dependencies)` later), uploading SBOMs to Dependency-Track, licence checks (stay in `build/check-licenses.py`),
+`SCA (dependencies)` later), uploading SBOMs to Dependency-Track, licence checks (unchanged),
 scanning the .NET runtime bundled by the self-contained publish, secret scanning and Dependabot alerts (repository
 settings), NuGet package changes.
 
