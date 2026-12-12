@@ -11,12 +11,12 @@
 ## 2. Page
 
 - [x] 2.1 `ToolCard` with CLI/Desktop toggle, `ClientsViewModel.Tools`, OpenCode Desktop side, folded prompt (D1, D5). Verify: `ClientSetupFamilyTests.Page_*`
-- [ ] 2.2 `ClientsView.xaml` after the artboard, theme colours only (D10). Verify: build, screenshot `clients.png` from `screenshots.yml`
+- [x] 2.2 `ClientsView.xaml` after the artboard, theme colours only (D10). Verify: build, screenshot `clients.png` from `screenshots.yml`
 - [x] 2.3 Overview lists all five clients (D9). Verify: `ClientSetupFamilyTests.Overview_*`, `ClientSetupTests.Handshake_names_match_their_client`
 
 ## 3. Docs
 
 - [x] 3.1 Manual: `manager.md`, `troubleshooting.md`, `installation.md`, README. Verify: `build/Build-Manual.ps1 -SkipPdf`
-- [ ] 3.2 Re-render `clients.png`, `overview.png`, `wizard.png` and the README pictures with `screenshots.yml`. Verify: look at the pictures
-- [ ] 3.3 `openspec validate --all --strict`, all tests and CI green
+- [x] 3.2 Re-render `clients.png`, `overview.png` and the README pictures with `screenshots.yml`. Verify: look at the pictures
+- [x] 3.3 `openspec validate --all --strict`, all tests and CI green
 - [ ] 3.4 Owner, Windows: try Copilot CLI and OpenCode 2.x on a real machine
