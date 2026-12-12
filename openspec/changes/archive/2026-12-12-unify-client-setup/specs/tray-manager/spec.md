@@ -3,12 +3,8 @@
 ### Requirement: MCP client setup
 The MCP clients page SHALL set up three tools with the path of `sonar-mcp.exe`, each with a command-line and a desktop
 variant: Claude (Claude Code, Claude Desktop), GitHub Copilot (Copilot CLI, VS Code) and OpenCode (OpenCode, OpenCode
-Desktop). For Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`), Copilot CLI
-(`%USERPROFILE%\.copilot\mcp-config.json`), OpenCode (`%USERPROFILE%\.config\opencode\opencode.jsonc` or `opencode.json`)
-and VS Code (user `%APPDATA%\Code\User\mcp.json` or workspace `.vscode\mcp.json`) the Manager SHALL write only its own
-entry `sonarqube`. Config files SHALL keep all other entries and comments and SHALL be backed up first; a broken config
-SHALL be reported and left unchanged. No entry, command, prompt or config SHALL contain a token, a server URL or a project
-key.
+Desktop). Config files SHALL keep all other entries and comments and SHALL be backed up first; a broken config SHALL be
+reported and left unchanged.
 
 #### Scenario: Broken config
 - **WHEN** `claude_desktop_config.json` cannot be parsed
@@ -18,11 +14,24 @@ key.
 - **WHEN** the Claude Desktop config already lists other MCP servers
 - **THEN** after writing they are unchanged and `sonarqube` is added
 
+## ADDED Requirements
+
+### Requirement: Client config files
+The Manager SHALL write only its own entry `sonarqube`, into these files: Claude Desktop
+`%APPDATA%\Claude\claude_desktop_config.json`, Copilot CLI `%USERPROFILE%\.copilot\mcp-config.json`, OpenCode
+`%USERPROFILE%\.config\opencode\opencode.jsonc` or `opencode.json`, VS Code `%APPDATA%\Code\User\mcp.json` or
+`.vscode\mcp.json` in a workspace.
+
+#### Scenario: Entry in the workspace
+- **WHEN** the user clicks "Workspace .vscode/mcp.json …" and picks a folder
+- **THEN** `sonarqube` is added under `servers` in `.vscode\mcp.json` of that folder and the user file is unchanged
+
+### Requirement: No secret in the client setup
+No entry, command, prompt or client config SHALL contain a token, a server URL or a project key.
+
 #### Scenario: No secret
 - **WHEN** an instance with URL, token and projects is set up and the prompts, entries and commands are created
 - **THEN** none of them contains the token, the server URL or a project key
-
-## ADDED Requirements
 
 ### Requirement: MCP clients page
 The page SHALL show "Connect MCP clients", the note that each client starts `sonar-mcp.exe --stdio` itself and tokens stay
