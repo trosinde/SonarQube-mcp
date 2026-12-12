@@ -145,7 +145,7 @@ config file it SHALL ask first, back the file up and remove only `sonarqube`; fo
 
 ### Requirement: Clients on the overview
 The Overview SHALL list Claude Code, Claude Desktop, GitHub Copilot CLI, VS Code / Copilot and OpenCode with "active", "set
-up" or "not set up". A running or recent session of OpenCode SHALL count for OpenCode whether it runs in Windows or WSL.
+up" or "not set up", or "check" when the config file is faulty. A running or recent session of OpenCode SHALL count for OpenCode whether it runs in Windows or WSL.
 
 #### Scenario: All clients listed
 - **WHEN** the Overview is shown
