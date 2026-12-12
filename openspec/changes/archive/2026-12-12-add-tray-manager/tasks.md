@@ -21,6 +21,6 @@
 ## 3. WPF
 
 - [x] 3.1 Tray icon, tray menu, approval windows, main window and pages; verify `dotnet build SonarMcp.sln` (Windows CI)
-- [ ] 3.2 Light and dark theme, all pages, tray and approval windows; verify manual check on Windows
+- [x] 3.2 Light and dark theme, all pages, tray and approval windows; verify manual check on Windows
 - [x] 3.3 Manual and developer docs; verify `openspec validate --all --strict`
 - [x] 3.4 Screenshots of the real app in `docs/manual/manager.md`; verify manual check on Windows
