@@ -203,23 +203,26 @@ public class ClientSetupTests
     }
 
     [Fact]
-    public async Task Every_client_card_shows_a_setup_prompt_to_copy_first()
+    public async Task Every_client_side_has_a_setup_prompt_to_copy()
     {
         await using var m = new ManagerHarness();
         var vm = new ClientsViewModel(m.Ctx);
-        Assert.Equal(4, vm.Cards.Count);
+        Assert.Equal(["Claude Code", "Claude Desktop", "Copilot CLI", "VS Code", "OpenCode"], vm.Cards.Select(c => c.Name));
+        Assert.All(vm.Cards, c => Assert.Equal("not set up", c.Status.Text));
         foreach (var card in vm.Cards)
         {
-            Assert.Equal(m.Ctx.Clients.Prompt(card.Kind), card.Prompt);
-            Assert.StartsWith("Paste into ", card.PromptTarget, StringComparison.Ordinal);
-            var first = card.Actions[0];
-            Assert.Equal(("Copy prompt", true), (first.Text, first.IsPrimary));
-            first.Command.Execute(null);
+            Assert.Equal(m.Ctx.Clients.Prompt(card.Kind!.Value), card.Prompt);
+            Assert.Equal(ClientSetupService.PromptTarget(card.Kind.Value), card.PromptTarget);
+            Assert.True(card.Actions[0].IsPrimary);
+            card.CopyPromptCommand!.Execute(null);
             Assert.Equal(card.Prompt, m.Dialogs.Clipboard);
         }
 
         Assert.Contains("claude mcp add --scope user sonarqube", vm.Cards[0].Prompt);
-        Assert.Contains("Claude Code", vm.Cards.First(c => c.Kind == ClientKind.ClaudeDesktop).PromptTarget);
+        vm.Cards[0].Actions.Single(a => a.Text == "Copy command").Command.Execute(null);
+        Assert.Equal(m.Ctx.Clients.ClaudeCodeCommand, m.Dialogs.Clipboard);
+        vm.Cards[1].Actions[0].Command.Execute(null);
+        Assert.Equal("set up", vm.Cards[1].Status.Text);
     }
 
     [Theory]
@@ -245,7 +248,7 @@ public class ClientSetupTests
 
     [Theory]
     [InlineData(ClientKind.ClaudeCode, "claude-code")]
-    [InlineData(ClientKind.OpenCodeWsl, "opencode")]
+    [InlineData(ClientKind.OpenCode, "opencode")]
     [InlineData(ClientKind.ClaudeDesktop, "claude-ai")]
     [InlineData(ClientKind.VsCode, "Visual Studio Code")]
     public void Handshake_names_match_their_client(ClientKind kind, string name)
