@@ -4,7 +4,8 @@
 
 - Windows 10/11 (x64). No administrator rights: everything lives in your user profile.
 - A SonarQube server, 9.9 or newer, Community Build or a commercial edition (see [versions](versions.md)).
-- An MCP client: Claude Code, OpenCode (also in WSL2) or VS Code with Copilot.
+- An MCP client: Claude Code, Claude Desktop, GitHub Copilot CLI, VS Code with GitHub Copilot or OpenCode 1.x or 2.x
+  (also in WSL2, and OpenCode Desktop).
 
 ## Install
 
@@ -64,7 +65,8 @@ Released files are signed with the self-signed certificate `CN=SonarQube MCP Man
 ## Register in your MCP client
 
 The Manager's page **MCP clients** does this for you: *Copy prompt* and paste the setup prompt into the AI
-client, which then changes its own configuration – or *Write to config* / *Copy command* per client.
+client, which then changes its own configuration – or *Run*, *Write to config* or *Copy command* per client
+(see [MCP clients](manager.md#mcp-clients)).
 
 ![MCP clients](images/clients.png)
 
@@ -74,14 +76,23 @@ By hand: first set up an instance
 **Claude Code**
 
 ```powershell
-claude mcp add sonarqube -- "%LOCALAPPDATA%\SonarMcp\current\sonar-mcp.exe" --stdio
+claude mcp add --scope user sonarqube -- "$env:LOCALAPPDATA\SonarMcp\current\sonar-mcp.exe" --stdio
 ```
 
-**OpenCode in WSL2** (`opencode.json`):
+**GitHub Copilot CLI**
+
+```powershell
+copilot mcp add sonarqube -- "$env:LOCALAPPDATA\SonarMcp\current\sonar-mcp.exe" --stdio
+```
+
+**OpenCode 1.x in WSL2** (`~/.config/opencode/opencode.json`; on Windows `%USERPROFILE%\.config\opencode\opencode.json`
+with the Windows path):
 
 ```json
-{ "mcp": { "sonarqube": { "type": "local", "command": ["/mnt/c/Users/<you>/AppData/Local/SonarMcp/current/sonar-mcp.exe", "--stdio"] } } }
+{ "mcp": { "sonarqube": { "type": "local", "command": ["/mnt/c/Users/<you>/AppData/Local/SonarMcp/current/sonar-mcp.exe", "--stdio"], "enabled": true } } }
 ```
+
+OpenCode 2.x keeps servers one level deeper: `"mcp": { "servers": { "sonarqube": … } }`.
 
 **VS Code** (`.vscode/mcp.json`):
 

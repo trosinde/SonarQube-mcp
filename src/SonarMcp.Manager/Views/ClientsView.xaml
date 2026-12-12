@@ -1,87 +1,190 @@
 <UserControl x:Class="SonarMcp.Manager.Views.ClientsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <!-- One half of the CLI | Desktop toggle; selected = accent. -->
+        <Style x:Key="ToggleHalf" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPrimary}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Accent}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                    <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Content of one side (ClientCard). -->
+        <DataTemplate x:Key="SideTemplate">
+            <StackPanel Margin="16,14,16,16">
+                <DockPanel Margin="0,0,0,8">
+                    <ContentPresenter DockPanel.Dock="Right" Content="{Binding Status}" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="4" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Badge}" Style="{StaticResource Hint}" />
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8" Visibility="{Binding HasPlatformSwitch, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="OpenCode runs in" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Button Content="Windows" Command="{Binding ShowWindowsCommand}" AutomationProperties.Name="OpenCode runs in Windows">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToggleHalf}">
+                                <Setter Property="Height" Value="26" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsWindows}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource Accent}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                                        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="WSL" Command="{Binding ShowWslCommand}" AutomationProperties.Name="OpenCode runs in WSL">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToggleHalf}">
+                                <Setter Property="Height" Value="26" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsWsl}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource Accent}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                                        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+
+                <TextBlock Text="{Binding Location}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                <Border Background="{StaticResource WarnBg}" CornerRadius="4" Padding="8,6" Margin="0,0,0,8"
+                        Visibility="{Binding Warning, Converter={StaticResource NullToVis}}">
+                    <TextBlock Text="{Binding Warning}" Foreground="{StaticResource WarnFg}" FontSize="12.5" TextWrapping="Wrap" />
+                </Border>
+
+                <Border Background="{StaticResource SubRowBg}" CornerRadius="4" Padding="10,8" Margin="0,0,0,10"
+                        Visibility="{Binding Snippet, Converter={StaticResource NullToVis}}">
+                    <TextBlock Text="{Binding Snippet}" Style="{StaticResource Mono}" FontSize="12" TextWrapping="Wrap" />
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Actions}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Text}" Command="{Binding Command}" Margin="0,0,8,0" Style="{StaticResource ActionButton}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel Margin="0,12,0,0" Visibility="{Binding HasPrompt, Converter={StaticResource BoolToVis}}">
+                    <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Background="{StaticResource SubRowBg}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" Content="Copy prompt" Command="{Binding CopyPromptCommand}"
+                                        AutomationProperties.Name="{Binding Name, StringFormat=Copy prompt {0}}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="{Binding PromptToggleText}" Command="{Binding TogglePromptCommand}"
+                                        Margin="0,0,8,0" AutomationProperties.Name="{Binding Name, StringFormat=Show or hide prompt {0}}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Setup prompt" FontSize="13" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding PromptTarget}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                                          Visibility="{Binding IsPromptOpen, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding Prompt}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource Text}" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding TestQuestion}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,22,28,22">
-            <TextBlock Text="MCP clients" Style="{StaticResource H1}" />
-            <TextBlock Text="{Binding IntroText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock Text="Connect MCP clients" Style="{StaticResource H1}" />
+            <TextBlock FontSize="13.5" Foreground="{StaticResource TextMuted}" Margin="0,4,0,16" TextWrapping="Wrap">
+                <Run Text="Each client starts " /><Run Text="{Binding ServerCommand, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" /><Run Text=" itself. " /><Run Text="{Binding IntroText, Mode=OneWay}" />
+            </TextBlock>
 
-            <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="14,10">
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,14" AutomationProperties.Name="Program">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Copy path" Command="{Binding CopyPathCommand}" VerticalAlignment="Center" />
                     <StackPanel>
-                        <TextBlock Text="Server program" Style="{StaticResource Label}" />
-                        <TextBlock Text="{Binding ExeDisplayPath}" Style="{StaticResource Mono}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                        <TextBlock Text="{Binding PathNote}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="Program" FontWeight="Bold" /><Run Text="  " /><Run Text="{Binding PathNoteText, Mode=OneWay}" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding ExeDisplayPath}" Style="{StaticResource Mono}" Margin="0,6,0,0" />
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding Cards}" Margin="-6,8,-6,0">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl ItemsSource="{Binding Tools}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Margin="6" Padding="16,14">
-                            <DockPanel>
-                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                                    <ContentPresenter DockPanel.Dock="Right" Content="{Binding Status}" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource H2}" />
-                                </DockPanel>
-                                <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Actions}" ItemsPanel="{StaticResource HorizontalPanel}" Margin="0,10,0,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Content="{Binding Text}" Command="{Binding Command}" Margin="0,0,8,0">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="0" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel>
+                                <Border BorderBrush="{StaticResource RowBorder}" BorderThickness="0,0,0,1" Padding="16,10">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Command="{Binding ShowCliCommand}" AutomationProperties.Name="{Binding Cli.Name}">
                                                 <Button.Style>
-                                                    <Style TargetType="Button" BasedOn="{StaticResource Btn}">
+                                                    <Style TargetType="Button" BasedOn="{StaticResource ToggleHalf}">
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsPrimary}" Value="True">
+                                                            <DataTrigger Binding="{Binding IsCli}" Value="True">
                                                                 <Setter Property="Background" Value="{StaticResource Accent}" />
-                                                                <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
                                                                 <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                                                                <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Button.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                             Fill="{Binding Cli.Status.Tone, Converter={StaticResource LevelDot}}" />
+                                                    <TextBlock Text="{Binding Cli.Name}" VerticalAlignment="Center" />
+                                                </StackPanel>
                                             </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Warning}" Foreground="{StaticResource WarnFg}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Visibility="{Binding Warning, Converter={StaticResource NullToVis}}" />
-                                <StackPanel>
-                                    <TextBlock Text="Setup prompt" Style="{StaticResource Label}" />
-                                    <TextBlock Text="{Binding PromptTarget}" Style="{StaticResource Hint}" Margin="0,1,0,4" />
-                                    <Border Background="{StaticResource SubRowBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="4" Padding="10,8">
-                                        <TextBox Text="{Binding Prompt, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Text}"
-                                                 FontSize="12.5" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name, StringFormat=Setup prompt for {0}}" />
-                                    </Border>
-                                    <TextBlock Text="Config" Style="{StaticResource Label}" Margin="0,10,0,4" />
-                                    <Border Background="{StaticResource SubRowBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="4" Padding="10,8">
-                                        <TextBox Text="{Binding Snippet, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Text}"
-                                                 FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name, StringFormat=Config for {0}}" />
-                                    </Border>
-                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                               Visibility="{Binding Description, Converter={StaticResource NullToVis}}" />
-                                </StackPanel>
-                            </DockPanel>
+                                            <Button Command="{Binding ShowDesktopCommand}" AutomationProperties.Name="{Binding Desktop.Name}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource ToggleHalf}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsDesktop}" Value="True">
+                                                                <Setter Property="Background" Value="{StaticResource Accent}" />
+                                                                <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                                                                <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                             Fill="{Binding Desktop.Status.Tone, Converter={StaticResource LevelDot}}" />
+                                                    <TextBlock Text="{Binding Desktop.Name}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+                                <ContentControl Content="{Binding Active}" ContentTemplate="{StaticResource SideTemplate}" Focusable="False" />
+                            </StackPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="16,14">
-                <StackPanel>
-                    <TextBlock Text="Try it" Style="{StaticResource H2}" />
-                    <TextBlock Text="Ask your AI client something like:" Style="{StaticResource Muted}" Margin="0,4,0,6" />
-                    <ItemsControl ItemsSource="{Binding TryIt}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

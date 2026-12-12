@@ -7,8 +7,8 @@ Instances and tokens can be set up in the Manager or on the command line.
 
 | Chapter | Contents |
 |---|---|
-| [Installation](installation.md) | Requirements, build or download, register in Claude Code, OpenCode, VS Code |
-| [SonarQube MCP Manager](manager.md) | Tray icon, setup wizard, pages, approvals, token reminders |
+| [Installation](installation.md) | Requirements, build or download, register in Claude, GitHub Copilot and OpenCode |
+| [SonarQube MCP Manager](manager.md) | Tray icon, setup wizard, pages, MCP clients, approvals, token reminders |
 | [Instances and tokens](instances.md) | Token type and rights, `sonar-mcp instance …`, hidden projects, data folder |
 | [Tools](tools.md) | All tools with parameters, example prompts and example answers |
 | [Permissions and approval](permissions.md) | Allowed / Ask / Blocked on four levels, `permissions.json`, audit log |

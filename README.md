@@ -1,6 +1,6 @@
 # SonarQube MCP Server
 
-Gives AI agents (Claude Code, OpenCode, VS Code / Copilot) the SonarQube findings of your projects –
+Gives AI agents (Claude, GitHub Copilot, OpenCode) the SonarQube findings of your projects –
 **numbers first, details on request**, with as little data as possible:
 
 1. **`sonar_overview`** – severity × category matrix per project and in total (Security, Reliability,
@@ -35,7 +35,7 @@ The tray app **SonarQube MCP Manager** is where you set it up and stay in contro
 |---|---|
 | ![Projects](docs/assets/feature-projects.png) | **Projects** – the same severity × category matrix the AI gets from `sonar_overview`, per project and branch. Hide a project from the AI with one click. |
 | ![Permissions with approval window](docs/assets/feature-permissions.png) | **You decide** – every tool Allowed, Ask or Blocked per group, instance and project. In Ask mode an approval window shows what would be sent before anything leaves SonarQube. |
-| ![MCP clients](docs/assets/feature-clients.png) | **MCP clients** – registers the server in Claude Code, Claude Desktop, VS Code and OpenCode (WSL). No token ever goes into a client configuration. |
+| ![MCP clients](docs/assets/feature-clients.png) | **MCP clients** – one card per tool: Claude, GitHub Copilot (CLI and VS Code) and OpenCode (1.x and 2.x, also in WSL), set up with one click or with a prompt the assistant runs itself. No token ever goes into a client configuration. |
 | ![Log](docs/assets/feature-log.png) | **Log** – every tool call with client, project, number of findings, duration and result; write jobs with the result per finding and **Undo**. Metadata only. |
 
 The pictures show placeholder data. More in the [manual](docs/manual/manager.md).
@@ -71,13 +71,13 @@ The server detects version and edition by itself. Severities are returned as you
    More: `sonar-mcp.exe instance list | set-token | hide | unhide | remove`.
 
 4. Register the server in your MCP client – the Manager's page **MCP clients** does this for Claude Code,
-   Claude Desktop, VS Code and OpenCode (WSL) – or by hand, e.g. Claude Code:
+   Claude Desktop, GitHub Copilot CLI, VS Code and OpenCode – or by hand, e.g. Claude Code:
 
    ```powershell
-   claude mcp add sonarqube -- "C:\Path\To\sonar-mcp.exe" --stdio
+   claude mcp add --scope user sonarqube -- "C:\Path\To\sonar-mcp.exe" --stdio
    ```
 
-   OpenCode in WSL2 can start the Windows `sonar-mcp.exe` the same way.
+   OpenCode in WSL2 can start the Windows `sonar-mcp.exe` through its `/mnt/c/…` path.
 
 ## Example prompts
 

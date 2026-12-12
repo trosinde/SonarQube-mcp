@@ -19,6 +19,38 @@ Error messages name the instance and the cause. Tokens never appear in them.
 | Denied by the user / No answer – denied | Approval denied or timed out | – |
 | SonarQube returns at most 10,000 findings per query | Very many findings | Narrow with projects, category or severity |
 
+## MCP clients
+
+### OpenCode: entry on both levels
+
+> ““sonarqube” is under “mcp” and under “mcp” → “servers” – keep one”
+
+**Cause:** the OpenCode file has the entry `sonarqube` twice: directly under `mcp` (OpenCode 1.x) and under `mcp` → `servers` (OpenCode 2.x). The OpenCode side shows “check”.
+
+**Fix:** keep the level of your OpenCode version (`opencode --version`) and delete the other entry, or “Copy prompt” and paste it into OpenCode.
+
+### Copilot CLI not found
+
+> “Copilot CLI (“copilot”) not found on PATH – copy the command or write the file.”
+
+**Cause:** the command `copilot` is not on the search path (`PATH`).
+
+**Fix:** “Write to config” writes the entry without the CLI; or “Copy command” and run it in a terminal where `copilot` works.
+
+### Claude Code not found
+
+> “Claude Code CLI (“claude”) not found. Copy the command and run it in a terminal.”
+
+**Cause:** the command `claude` is not on the search path (`PATH`).
+
+**Fix:** “Copy command” and run the command in a terminal where `claude` works.
+
+### File faulty
+
+**Cause:** the client's configuration file is not valid JSON, e.g. after editing it by hand. The side shows the line with the error.
+
+**Fix:** correct the file; the Manager changes nothing until it can read it.
+
 ## Diagnostics
 
 - `sonar-mcp.exe instance test NAME` checks URL, token and rights in one step.

@@ -15,6 +15,8 @@ internal sealed class FakeDialogs : IDialogs
 
     public string? SavePath { get; set; }
 
+    public string? Folder { get; set; }
+
     public List<string> Messages { get; } = [];
 
     public List<string> OpenedUrls { get; } = [];
@@ -39,7 +41,7 @@ internal sealed class FakeDialogs : IDialogs
 
     public string? SaveFile(string title, string defaultName, string filter) => SavePath;
 
-    public string? PickFolder(string title) => null;
+    public string? PickFolder(string title) => Folder;
 
     public void OpenUrl(string url) => OpenedUrls.Add(url);
 
