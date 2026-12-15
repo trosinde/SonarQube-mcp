@@ -23,7 +23,8 @@ and `sonar-mcp.exe` are included.
 
 ### Updates
 
-The installed Manager checks GitHub Releases at start; the footer shows “Update available (x.y.z)” and
+The installed Manager checks GitHub Releases at start and every six hours while it runs. A prerelease
+installation (for example 1.3.0-rc.1) also gets newer prereleases, a regular one only regular releases; the footer shows “Update available (x.y.z)” and
 **Install update …**. Before installing it asks, because running MCP servers are stopped for a moment: the AI
 clients lose the SonarQube tools briefly and start them again on the next call. The Manager restarts
 afterwards. The portable folder shows “Updates: off”. To use another feed (a folder or web server with the

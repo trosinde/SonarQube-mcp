@@ -16,7 +16,7 @@ public sealed class VelopackUpdateBackend : IUpdateBackend
     public bool IsInstalled => _manager.IsInstalled && !_manager.IsPortable;
 
     /// <summary>Null when no source is configured.</summary>
-    public static VelopackUpdateBackend? Create(UpdateSettings settings)
+    public static VelopackUpdateBackend? Create(UpdateSettings settings, string installedVersion)
     {
         if (string.IsNullOrWhiteSpace(settings.Source))
         {
@@ -25,7 +25,7 @@ public sealed class VelopackUpdateBackend : IUpdateBackend
 
         var source = settings.Source.Trim();
         IUpdateSource feed = source.StartsWith("github:", StringComparison.OrdinalIgnoreCase)
-            ? new GithubSource("https://github.com/" + source["github:".Length..].Trim('/'), null, false)
+            ? new GithubSource("https://github.com/" + source["github:".Length..].Trim('/'), null, UpdateSettings.IncludePrereleases(installedVersion))
             : source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
                 ? new SimpleWebSource(source)
                 : new SimpleFileSource(new DirectoryInfo(source));
@@ -69,7 +69,7 @@ public static class Updater
     public static UpdateService Create(AppPaths paths, Func<Task> beforeApply)
     {
         var installed = IsInstalledByVelopack();
-        var backend = installed ? VelopackUpdateBackend.Create(UpdateSettings.Load(paths)) : null;
+        var backend = installed ? VelopackUpdateBackend.Create(UpdateSettings.Load(paths), App.Version) : null;
         return new UpdateService(backend, installed, beforeApply);
     }
 }

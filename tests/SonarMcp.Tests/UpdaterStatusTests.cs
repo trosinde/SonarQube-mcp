@@ -26,6 +26,22 @@ internal sealed class FakeUpdateBackend : IUpdateBackend
 
 public class UpdaterStatusTests
 {
+    [Theory]
+    [InlineData("0.3.0-rc.1", true)]
+    [InlineData("1.2.0-beta", true)]
+    [InlineData("1.2.0", false)]
+    [InlineData("", false)]
+    public void Prerelease_installation_follows_prereleases(string installed, bool expected)
+    {
+        Assert.Equal(expected, UpdateSettings.IncludePrereleases(installed));
+    }
+
+    [Fact]
+    public void Running_manager_checks_every_six_hours()
+    {
+        Assert.Equal(TimeSpan.FromHours(6), UpdateSettings.CheckInterval);
+    }
+
     [Fact]
     public void Portable_never_offers_updates()
     {
