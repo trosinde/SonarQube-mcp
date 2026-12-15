@@ -32,6 +32,7 @@ public partial class App : Application
     private ManagerContext? _ctx;
     private DispatcherTimer? _timer;
     private DateTime _lastReminderCheck = DateTime.MinValue;
+    private DateTime _lastUpdateCheck = DateTime.MinValue;
 
     public static string Version =>
         typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "1.0.0";
@@ -133,22 +134,31 @@ public partial class App : Application
         };
         UpdateTrayIcon();
 
+        // Silent check at start and every six hours while running (family update standard).
+        var checkUpdates = UpdateSettings.Load(paths).CheckOnStart;
+        if (checkUpdates)
+        {
+            _lastUpdateCheck = DateTime.Now;
+            _ = updates.CheckAsync();
+        }
+
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += (_, _) =>
         {
             _vm.RefreshLive();
             UpdateTrayIcon();
+            if (checkUpdates && DateTime.Now - _lastUpdateCheck > UpdateSettings.CheckInterval)
+            {
+                _lastUpdateCheck = DateTime.Now;
+                _ = updates.CheckAsync();
+            }
+
             if (DateTime.Now - _lastReminderCheck > TimeSpan.FromHours(1))
             {
                 CheckReminders();
             }
         };
         _timer.Start();
-
-        if (UpdateSettings.Load(paths).CheckOnStart)
-        {
-            _ = updates.CheckAsync();
-        }
 
         if (!e.Args.Contains("--minimized"))
         {
