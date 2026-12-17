@@ -9,6 +9,8 @@
     <AssemblyName>SonarMcp.Manager</AssemblyName>
     <RootNamespace>SonarMcp.Manager</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Start menu, taskbar and Explorer read the icon from the EXE; same picture as Tray/TrayIcon.cs (running). -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <StartupObject>SonarMcp.Manager.Program</StartupObject>
     <!-- WPF0001: ThemeMode (Fluent) is marked experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
