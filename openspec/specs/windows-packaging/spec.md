@@ -10,6 +10,7 @@ The release SHALL contain `SonarMcp-win-Setup.exe`, which installs SonarQube MCP
 for the current user to `%LOCALAPPDATA%\SonarMcp\` without admin rights, adds a Start menu entry and turns
 on "Start with Windows". Uninstalling SHALL remove the program folder and the Run entry and SHALL keep the
 data folder `%LOCALAPPDATA%\SonarMcpData\`.
+The Start menu entry and both executables SHALL show the SonarQube MCP icon.
 
 #### Scenario: Uninstall keeps data
 - **WHEN** the user uninstalls SonarQube MCP Manager
